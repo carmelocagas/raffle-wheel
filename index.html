@@ -286,6 +286,11 @@ body.present #groupPick > .eyebrow { display: none; }
   .wheel-box { min-height: 0; }
 }
 
+#archiveCard { margin-top: 14px; }
+.due { color: var(--accent); }
+.past { border-top: 1px solid var(--line); padding: 10px 0; }
+.past-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
 @media print {
   body.print-qr #view-winners { display: none !important; }
   body.print-qr #qrOverlay { display: flex !important; position: static; background: none; }
@@ -517,6 +522,10 @@ body.present #groupPick > .eyebrow { display: none; }
         </table>
       </div>
       <div id="auditBox" class="audit"></div>
+    </div>
+    <div id="archiveCard" class="card noprint" hidden>
+      <div class="list-head"><h2>Past draws <span id="archiveCount" class="pill">0</span></h2></div>
+      <div id="archiveList"></div>
     </div>
   </section>
 
@@ -13032,6 +13041,7 @@ function freshState() {
     log: [],       // {at, text}
     prizeId: '',
     backupAt: 0,
+    archive: [],   // past raffles: {id, name, at, deleteAt, winners, log, lock, groups: [{id, name}]}
     groups: [newGroup('Main draw', 'main')],
     groupId: 'main',
     fields: [{ id: 'office', label: 'Office', type: 'text', required: false, show: true, options: [] }],
@@ -13165,14 +13175,22 @@ function sanitizeState(d) {
   }
   base.groupId = d.groupId ? id(d.groupId) : base.groups[0].id;
   base.prizes = (d.prizes || []).map(p => ({ groupId: p.groupId ? id(p.groupId) : base.groups[0].id, id: id(p.id), name: cleanText(p.name, 80), qty: clampInt(p.qty, 1, 500, 1), img: image(p.img) })).filter(p => p.name);
-  base.winners = (d.winners || []).map(w => ({
+  const winner = (w, fallback) => ({
     id: id(w.id), entryId: id(w.entryId), name: cleanText(w.name, 120), office: cleanText(w.office, 80), tickets: clampInt(w.tickets, 1, 1000, 1),
-    groupId: w.groupId ? id(w.groupId) : base.groups[0].id, group: cleanText(w.group, 40),
+    groupId: w.groupId ? id(w.groupId) : fallback, group: cleanText(w.group, 40),
     prizeId: w.prizeId ? id(w.prizeId) : '', prize: cleanText(w.prize, 80), at: Number(w.at) || Date.now(),
     info: cleanInfo(w.info), status: ['absent', 'restored', 'cancelled'].includes(w.status) ? w.status : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
+  });
+  const lock = l => l ? { at: Number(l.at) || Date.now(), fingerprint: cleanText(l.fingerprint, 64), count: clampInt(l.count, 0, 1e9, 0), tickets: clampInt(l.tickets, 0, 1e9, 0) } : null;
+  const log = list => (Array.isArray(list) ? list : []).map(l => ({ at: Number(l.at) || Date.now(), text: cleanText(l.text, 200) })).slice(-200);
+  base.winners = (d.winners || []).map(w => winner(w, base.groups[0].id));
+  base.lock = lock(d.lock);
+  base.log = log(d.log);
+  base.archive = (Array.isArray(d.archive) ? d.archive : []).filter(x => x && Array.isArray(x.winners)).map(x => ({
+    id: id(x.id), name: cleanText(x.name, 80) || 'Past raffle', at: Number(x.at) || Date.now(), deleteAt: Number(x.deleteAt) || 0,
+    winners: x.winners.map(w => winner(w, 'main')), log: log(x.log), lock: lock(x.lock),
+    groups: (Array.isArray(x.groups) ? x.groups : []).slice(0, 20).map(g => ({ id: id(g.id), name: cleanText(g.name, 40) || 'Draw' }))
   }));
-  base.lock = d.lock ? { at: Number(d.lock.at) || Date.now(), fingerprint: cleanText(d.lock.fingerprint, 64), count: clampInt(d.lock.count, 0, 1e9, 0), tickets: clampInt(d.lock.tickets, 0, 1e9, 0) } : null;
-  base.log = (d.log || []).map(l => ({ at: Number(l.at) || Date.now(), text: cleanText(l.text, 200) })).slice(-200);
   base.prizeId = d.prizeId ? id(d.prizeId) : '';
   base.backupAt = Number(d.backupAt) || 0;
   if (Array.isArray(d.fields)) base.fields = sanitizeFields(d.fields);
@@ -14180,13 +14198,103 @@ function renderWinners() {
       <td>${fmtTime(w.at)}</td><td>${statusText(w)}${w.status !== 'absent' && w.reason ? `<br><small class="muted">${esc(w.reason)}</small>` : ''}</td>
       <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button> <button class="btn small" data-cancel="${w.id}">Cancel draw</button>` : w.status === 'absent' ? `<button class="btn small gold" data-present="${w.id}">Declare present</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="7" class="muted">No winners yet.</td></tr>';
-  const unsaved = S.winners.filter(w => w.at > S.backupAt).length;
+  const unsaved = S.winners.concat(...S.archive.map(a => a.winners)).filter(w => w.at > S.backupAt).length;
+  renderArchive();
   $('backupNote').hidden = !unsaved;
   $('backupNoteText').textContent = `${num(unsaved)} ${unsaved === 1 ? 'draw' : 'draws'} since the last backup.`;
   const prints = [...new Set(S.winners.map(w => w.fingerprint).filter(Boolean))];
   $('auditBox').innerHTML =
     (prints.length ? `<p>Entry list fingerprint at draw time: ${prints.map(esc).join(', ')}</p>` : '') +
     (S.log.length ? '<p><strong>Activity</strong><br>' + S.log.slice(-30).map(l => `${fmtTime(l.at)}: ${esc(l.text)}`).join('<br>') + '</p>' : '');
+}
+
+/* ---------- past draws ---------- */
+const ARCHIVE_MAX = 100;
+let openArchive = '';
+const DAY = 86400000;
+const deleteOn = days => Date.now() + clampInt(days, 1, 3650, 30) * DAY;
+const daysLeft = a => Math.max(1, Math.ceil((a.deleteAt - Date.now()) / DAY));
+/* Removes past draws whose chosen period has ended. There is no getting them back. */
+function purgeArchive() {
+  const due = S.archive.filter(a => a.deleteAt && a.deleteAt <= Date.now());
+  if (!due.length || stale) return;
+  S.archive = S.archive.filter(a => !due.includes(a));
+  commit(`${num(due.length)} past ${due.length === 1 ? 'draw' : 'draws'} permanently deleted: period ended`);
+}
+const winnerDraw = (w, groups) => w.group || (groups.find(g => g.id === w.groupId) || groups[0] || { name: '' }).name;
+function winnersCsv(list, groups) {
+  const extra = infoLabels(list);
+  return toCsv([['No', 'Winner', 'Office', 'Draw group', 'Prize', 'Drawn', 'Status', 'Reason', 'Entries in draw', 'List fingerprint', ...extra],
+    ...list.map((w, i) => [i + 1, w.name, w.office, winnerDraw(w, groups), w.prize || 'Open draw', fmtTime(w.at), statusLabel(w), w.reason, w.pool, w.fingerprint, ...extra.map(l => infoValue(w, l))])]);
+}
+function archiveDetail(a) {
+  const prints = [...new Set(a.winners.map(w => w.fingerprint).filter(Boolean))];
+  return `<div class="table-wrap"><table><thead><tr><th>#</th><th>Winner</th><th>Office</th><th>Prize</th><th>Drawn</th><th>Status</th></tr></thead><tbody>${a.winners.map((w, i) => `
+    <tr class="${w.status === 'absent' || w.status === 'cancelled' ? 'absent' : ''}">
+      <td>${i + 1}</td><td><strong>${esc(w.name)}</strong>${w.info && w.info.length ? `<br><small class="muted">${esc(infoText(w))}</small>` : ''}</td><td>${esc(w.office)}</td><td>${esc(w.prize || 'Open draw')}<br><small class="muted">${esc(winnerDraw(w, a.groups))}</small></td>
+      <td>${fmtTime(w.at)}</td><td>${statusText(w)}</td>
+    </tr>`).join('')}</tbody></table></div>
+    <div class="audit">${prints.length ? `<p>Entry list fingerprint at draw time: ${prints.map(esc).join(', ')}</p>` : ''}${a.log.length ? '<p><strong>Activity</strong><br>' + a.log.slice(-30).map(l => `${fmtTime(l.at)}: ${esc(l.text)}`).join('<br>') + '</p>' : ''}</div>`;
+}
+function renderArchive() {
+  $('archiveCard').hidden = !S.archive.length;
+  $('archiveCount').textContent = num(S.archive.length);
+  $('archiveList').innerHTML = S.archive.slice().reverse().map(a => `
+    <div class="past" data-id="${a.id}">
+      <div class="past-head">
+        <div><strong>${esc(a.name)}</strong><br><small class="muted">Archived ${fmtTime(a.at)} · ${num(a.winners.length)} ${a.winners.length === 1 ? 'draw' : 'draws'}</small>${a.deleteAt ? `<br><small class="due">Deletes permanently on ${fmtTime(a.deleteAt)} (${daysLeft(a)} ${daysLeft(a) === 1 ? 'day' : 'days'} left)</small>` : ''}</div>
+        <div class="row wrap">
+          <button class="btn small" data-past="view" aria-expanded="${openArchive === a.id}">${openArchive === a.id ? 'Hide' : 'View'}</button>
+          <button class="btn small" data-past="export">Export CSV</button>
+          ${a.deleteAt ? '<button class="btn small gold" data-past="keep">Keep</button>' : ''}
+          <button class="btn small danger" data-past="delete">Delete</button>
+        </div>
+      </div>
+      ${openArchive === a.id ? archiveDetail(a) : ''}
+    </div>`).join('');
+}
+async function newRaffle() {
+  let keep = false, name = '', deleteAt = 0;
+  if (S.winners.length) {
+    const res = await ask({ title: 'Start a new raffle?', text: 'The winners list, activity record and lock start fresh. Entries and prizes stay.',
+      fields: [
+        { name: 'how', label: 'The current draws', value: 'keep', choices: [['keep', 'Archive them in Past draws'], ['later', 'Archive, then delete after a period'], ['delete', 'Delete them permanently now']] },
+        { name: 'days', label: 'Period in days (used by "delete after a period")', type: 'number', value: 30, max: 4 },
+        { name: 'name', label: 'Name in the archive', value: cleanText(`${S.settings.title}, ${fmtTime(Date.now())}`, 80), max: 80 }
+      ], ok: 'Start new' });
+    if (!res) return;
+    keep = res.how !== 'delete';
+    if (res.how === 'later') deleteAt = deleteOn(res.days);
+    name = cleanText(res.name, 80) || 'Past raffle';
+    if (keep && S.archive.length >= ARCHIVE_MAX) return toast(`Past draws is full (${ARCHIVE_MAX}). Export and delete an old one first.`);
+    if (!keep && !await ask({ title: 'Delete these draws?', text: `${num(S.winners.length)} draws will be gone from this device. This cannot be undone.`, ok: 'Delete', danger: true })) return;
+  } else if (!await ask({ title: 'Start a new raffle?', text: 'There are no winners to archive. This clears the activity record and the lock. Entries and prizes stay.', ok: 'Start new' })) return;
+  if (keep) S.archive.push({ id: uid(), name, at: Date.now(), deleteAt, winners: S.winners, log: S.log, lock: S.lock, groups: S.groups.map(g => ({ id: g.id, name: g.name })) });
+  S.winners = []; S.log = []; S.lock = null; S.prizeId = '';
+  commit(keep ? 'Draws archived. New raffle started' : 'New raffle started');
+}
+async function archiveClick(e) {
+  const btn = e.target.closest('[data-past]');
+  if (!btn) return;
+  const a = S.archive.find(x => x.id === btn.closest('.past').dataset.id);
+  if (!a) return;
+  if (btn.dataset.past === 'view') { openArchive = openArchive === a.id ? '' : a.id; return renderArchive(); }
+  if (btn.dataset.past === 'export') {
+    const file = a.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'past';
+    return saveFile(`winners_${file}.csv`, winnersCsv(a.winners, a.groups), 'text/csv');
+  }
+  if (btn.dataset.past === 'keep') { a.deleteAt = 0; return commit('Kept. It will not be deleted'); }
+  const res = await ask({ title: `Delete "${a.name}"?`, text: 'Permanent deletion cannot be undone. With a period, you can still tap Keep until it ends.',
+    fields: [
+      { name: 'when', label: 'When', value: 'later', choices: [['later', 'After a period'], ['now', 'Permanently now']] },
+      { name: 'days', label: 'Period in days', type: 'number', value: a.deleteAt ? daysLeft(a) : 30, max: 4 }
+    ], ok: 'Delete', danger: true });
+  if (!res) return;
+  const item = S.archive.find(x => x.id === a.id);
+  if (!item) return;
+  if (res.when === 'now') { S.archive = S.archive.filter(x => x !== item); return commit('Past draw permanently deleted'); }
+  item.deleteAt = deleteOn(res.days);
+  commit(`Will be deleted in ${daysLeft(item)} days`);
 }
 
 function renderSettings() {
@@ -14738,19 +14846,9 @@ function bind() {
     if (p) markPresent(p.dataset.present);
   });
   $('printBtn').addEventListener('click', () => window.print());
-  $('exportWinnersBtn').addEventListener('click', () => {
-    const extra = infoLabels(filteredWinners());
-    saveFile(`winners_${stamp()}.csv`, toCsv([['No', 'Winner', 'Office', 'Draw group', 'Prize', 'Drawn', 'Status', 'Reason', 'Entries in draw', 'List fingerprint', ...extra],
-      ...filteredWinners().map((w, i) => [i + 1, w.name, w.office, w.group || groupById(w.groupId).name, w.prize || 'Open draw', fmtTime(w.at), statusLabel(w), w.reason, w.pool, w.fingerprint, ...extra.map(l => infoValue(w, l))])]), 'text/csv');
-  });
-  $('newRaffleBtn').addEventListener('click', async () => {
-    const res = await ask({ title: 'Start a new raffle?', text: 'This clears the winners, the activity record and the lock. Entries and prizes stay. Export the winners first. Type NEW to confirm.',
-      fields: [{ name: 'word', label: 'Type NEW', max: 3 }], ok: 'Start new', danger: true });
-    if (!res) return;
-    if (res.word.trim().toUpperCase() !== 'NEW') return toast('Nothing changed');
-    S.winners = []; S.log = []; S.lock = null; S.prizeId = ''; S.backupAt = 0;
-    commit('New raffle started');
-  });
+  $('exportWinnersBtn').addEventListener('click', () => saveFile(`winners_${stamp()}.csv`, winnersCsv(filteredWinners(), S.groups), 'text/csv'));
+  $('newRaffleBtn').addEventListener('click', newRaffle);
+  $('archiveList').addEventListener('click', archiveClick);
 
   /* settings */
   $('setTitle').addEventListener('input', e => { S.settings.title = cleanText(e.target.value, 60) || 'Raffle'; $('brandTitle').textContent = S.settings.title; commitSoon(); });
@@ -14776,9 +14874,11 @@ function bind() {
     let data;
     try { data = JSON.parse(await readText(f)); if (!Array.isArray(data.entries)) throw new Error('shape'); }
     catch (err) { return toast('That is not a raffle backup file'); }
-    const ok = await ask({ title: 'Restore this backup?', text: 'It replaces the entries, prizes, winners and settings on this device.', ok: 'Restore', danger: true });
+    const ok = await ask({ title: 'Restore this backup?', text: 'It replaces the entries, prizes, winners and settings on this device. Past draws already archived here are kept.', ok: 'Restore', danger: true });
     if (!ok) return;
+    const past = S.archive;
     S = sanitizeState(data);
+    S.archive = S.archive.concat(past.filter(a => !S.archive.some(b => b.id === a.id))).sort((a, b) => a.at - b.at);
     commit('Backup restored');
   });
 
@@ -14787,6 +14887,7 @@ function bind() {
   window.addEventListener('pagehide', () => { if (soonTimer) commit(); });
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden && soonTimer) commit();
+    if (!document.hidden) purgeArchive();
     if (!document.hidden && document.body.classList.contains('present') && navigator.wakeLock) {
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ }
     }
@@ -14816,6 +14917,8 @@ function setupOffline() {
   Reg.bind();
   await loadState();
   renderAll();
+  purgeArchive();
+  setInterval(purgeArchive, 60000);
   sizeWheel();
   setupOffline();
 })();
