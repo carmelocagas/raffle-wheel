@@ -193,7 +193,8 @@ tr.absent td { opacity: .55; }
 body.present .topbar { justify-content: center; border: 0; }
 body.present .tabs, body.present .stage-actions { display: none; }
 body.present h1 { font-size: clamp(1.3rem, 3.5vw, 2.4rem); }
-body.present #prizeSelect { display: none; }
+body.present #prizeSelect, body.present #groupSelect, body.present .rule-note { display: none; }
+body.present #groupPick > .eyebrow { display: none; }
 #exitPresent { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 10; opacity: .55; }
 
 /* Tablets and narrow laptops */
@@ -201,6 +202,13 @@ body.present #prizeSelect { display: none; }
   .draw-layout { grid-template-columns: 230px minmax(0, 1fr); }
   .recent { display: none; }
 }
+
+/* Draw groups */
+#groupPick { display: flex; flex-direction: column; gap: 6px; }
+#winnerGroup { width: auto; }
+.list li.group-head { color: var(--accent); text-transform: uppercase; letter-spacing: .1em; font-size: .78rem; padding-top: 16px; }
+.group-row select { width: 100%; }
+.rule-note { font-size: .78rem; }
 
 /* Registration */
 .qr { width: 100%; max-width: 280px; aspect-ratio: 1; align-self: center; border-radius: 12px; background: #fff; image-rendering: pixelated; }
@@ -225,18 +233,31 @@ body.present #prizeSelect { display: none; }
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .draw-layout { display: flex; flex-direction: column; gap: 10px; }
   .prize-card { align-self: stretch; flex: none; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: visible; }
-  .prize-card .eyebrow, .prize-card select { grid-column: 1 / -1; }
+  .prize-card > .eyebrow, .prize-card > select, #groupPick, .rule-note { grid-column: 1 / -1; }
+  .prize-card select { padding: 6px 10px; }
+  #groupPick > .eyebrow { display: none; }
   .prize-card select { padding: 6px 10px; }
   .prize-name { font-size: 1.1rem; }
   #prizePhoto { display: none; }
   #prizeLeft { grid-column: 1; }
-  .stats { grid-column: 2; grid-row: 3 / span 2; }
+  #groupPick { grid-row: 1; }
+  .prize-card > .eyebrow { grid-row: 2; }
+  .prize-card > select { grid-row: 3; }
+  .prize-name { grid-column: 1; grid-row: 4; }
+  #prizeLeft { grid-row: 5; }
+  .rule-note { grid-row: 6; }
+  .stats { grid-column: 2; grid-row: 4 / span 2; }
   .stats div { padding: 4px 8px; }
   .stats b { font-size: 1.05rem; }
   .stage { flex: 1; }
   .wheel-box { min-height: 250px; }
   .list, .list.tall { max-height: none; }
   .list-head input { max-width: none; }
+}
+
+/* Short phones: leave the room to the wheel */
+@media (max-width: 760px) and (max-height: 700px) {
+  .rule-note, .prize-card > .eyebrow { display: none; }
 }
 
 /* Phones held sideways */
@@ -295,11 +316,13 @@ body.present #prizeSelect { display: none; }
   <section id="view-draw" class="view active">
     <div class="draw-layout">
       <aside class="prize-card card">
+        <div id="groupPick" hidden><label for="groupSelect" class="eyebrow">Draw group</label><select id="groupSelect"></select></div>
         <label for="prizeSelect" class="eyebrow">Now drawing</label>
         <select id="prizeSelect"></select>
         <img id="prizePhoto" alt="" hidden>
         <div id="prizeName" class="prize-name">Open draw</div>
         <div id="prizeLeft" class="muted"></div>
+        <div id="ruleNote" class="muted rule-note"></div>
         <div class="stats">
           <div><b id="statEntries">0</b><span>in the draw</span></div>
           <div><b id="statTickets">0</b><span>tickets</span></div>
@@ -432,8 +455,21 @@ body.present #prizeSelect { display: none; }
   <!-- PRIZES -->
   <section id="view-prizes" class="view">
     <div class="grid2">
+      <div class="stack">
+      <div class="card">
+        <h2>Draw groups</h2>
+        <p class="muted">For example Minor, Major and Special draws. Each has its own prizes and its own rule for who can win.</p>
+        <div id="groupRows" class="stack"></div>
+        <div class="row wrap">
+          <button id="groupAdd" class="btn primary">Add a draw group</button>
+          <button id="groupPreset" class="btn">Add Minor, Major, Special</button>
+        </div>
+      </div>
+      </div>
+      <div class="stack">
       <form id="prizeForm" class="card">
         <h2 id="prizeFormTitle">Add a prize</h2>
+        <label class="field">Draw group <select id="prizeGroup"></select></label>
         <input id="prizeTitle" placeholder="Prize, e.g. Rice cooker" maxlength="80" required autocomplete="off">
         <label class="field">How many winners <input id="prizeQty" type="number" min="1" max="500" value="1" inputmode="numeric"></label>
         <label class="btn">Choose photo (optional)<input id="prizeImg" type="file" accept="image/*" hidden></label>
@@ -445,8 +481,9 @@ body.present #prizeSelect { display: none; }
       </form>
       <div class="card">
         <h2>Draw order</h2>
-        <p class="muted">Prizes are drawn from the top. Put consolation prizes first and the grand prize last.</p>
+        <p class="muted">Within each group, prizes are drawn from the top. Put the biggest prize last.</p>
         <ul id="prizeList" class="list tall"></ul>
+      </div>
       </div>
     </div>
   </section>
@@ -456,7 +493,8 @@ body.present #prizeSelect { display: none; }
     <div class="card printable">
       <div class="list-head">
         <h2 id="winnersHeading">Winners</h2>
-        <div class="row noprint">
+        <div class="row wrap noprint">
+          <select id="winnerGroup" aria-label="Filter by draw group"></select>
           <button id="printBtn" class="btn">Print</button>
           <button id="exportWinnersBtn" class="btn">Export CSV</button>
           <button id="newRaffleBtn" class="btn danger">Start a new raffle</button>
@@ -490,7 +528,7 @@ body.present #prizeSelect { display: none; }
       </div>
       <div class="card">
         <h2>Draw rules</h2>
-        <label class="check"><input type="checkbox" id="setRemove"> A winner cannot win again</label>
+        <p class="muted">Who can win is set for each draw group under Prizes.</p>
         <label class="field">Spin duration: <b id="durOut"></b>
           <input type="range" id="setDuration" min="3" max="20" step="1"></label>
         <label class="check"><input type="checkbox" id="setSound"> Sound effects</label>
@@ -516,7 +554,7 @@ body.present #prizeSelect { display: none; }
 <div id="reveal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="revealName">
   <canvas id="confetti"></canvas>
   <div class="reveal-card">
-    <div class="eyebrow">Winner</div>
+    <div class="eyebrow" id="revealLabel">Winner</div>
     <div id="revealName" class="reveal-name"></div>
     <div id="revealOffice" class="reveal-office"></div>
     <img id="revealPhoto" alt="" hidden>
@@ -12959,16 +12997,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 const DB_NAME = 'raffle-wheel';
 const PALETTE_KEYS = ['--w1', '--w2', '--w3', '--w4', '--w5', '--w6'];
 
+/* rule: 'any' skips everyone who already won, 'some' skips winners of the groups in `from`, 'all' skips nobody.
+   once: one win per person inside the group. */
+function newGroup(name, id) { return { id: id || uid(), name, rule: 'any', from: [], once: true }; }
+
 function freshState() {
   return {
     v: 1,
-    settings: { title: 'Year-End Raffle', logo: '', theme: 'gold', duration: 8, sound: true, vibrate: true, removeWinners: true },
+    settings: { title: 'Year-End Raffle', logo: '', theme: 'gold', duration: 8, sound: true, vibrate: true },
     entries: [],   // {id, name, office, tickets}
     prizes: [],    // {id, name, qty, img}
     winners: [],   // {id, entryId, name, office, tickets, prizeId, prize, at, status, reason, pool, fingerprint}
     lock: null,    // {at, fingerprint, count, tickets}
     log: [],       // {at, text}
     prizeId: '',
+    groups: [newGroup('Main draw', 'main')],
+    groupId: 'main',
     fields: [{ id: 'office', label: 'Office', type: 'text', required: false, show: true, options: [] }],
     reg: { url: '', key: '', code: '', open: false, eventId: '', since: 1, seen: [] }
   };
@@ -13058,14 +13102,24 @@ function sanitizeState(d) {
     logo: image(st.logo),
     theme: ['gold', 'light', 'emerald', 'festive'].includes(st.theme) ? st.theme : 'gold',
     duration: clampInt(st.duration, 3, 20, 8),
-    sound: st.sound !== false, vibrate: st.vibrate !== false, removeWinners: st.removeWinners !== false
+    sound: st.sound !== false, vibrate: st.vibrate !== false
   };
   base.entries = d.entries.map(e => ({ id: id(e.id), name: cleanText(e.name, 120), office: cleanText(e.office, 80), tickets: clampInt(e.tickets, 1, 1000, 1), info: cleanInfo(e.info) })).filter(e => e.name);
-  base.prizes = (d.prizes || []).map(p => ({ id: id(p.id), name: cleanText(p.name, 80), qty: clampInt(p.qty, 1, 500, 1), img: image(p.img) })).filter(p => p.name);
+  if (Array.isArray(d.groups) && d.groups.length) {
+    base.groups = d.groups.slice(0, 20).map(g => ({
+      id: id(g.id), name: cleanText(g.name, 40) || 'Draw', rule: ['any', 'some', 'all'].includes(g.rule) ? g.rule : 'any',
+      from: (Array.isArray(g.from) ? g.from : []).map(id), once: g.once !== false
+    }));
+  } else if (st.removeWinners === false) {
+    Object.assign(base.groups[0], { rule: 'all', once: false }); // data saved before draw groups existed
+  }
+  base.groupId = d.groupId ? id(d.groupId) : base.groups[0].id;
+  base.prizes = (d.prizes || []).map(p => ({ groupId: p.groupId ? id(p.groupId) : base.groups[0].id, id: id(p.id), name: cleanText(p.name, 80), qty: clampInt(p.qty, 1, 500, 1), img: image(p.img) })).filter(p => p.name);
   base.winners = (d.winners || []).map(w => ({
     id: id(w.id), entryId: id(w.entryId), name: cleanText(w.name, 120), office: cleanText(w.office, 80), tickets: clampInt(w.tickets, 1, 1000, 1),
+    groupId: w.groupId ? id(w.groupId) : base.groups[0].id, group: cleanText(w.group, 40),
     prizeId: w.prizeId ? id(w.prizeId) : '', prize: cleanText(w.prize, 80), at: Number(w.at) || Date.now(),
-    info: cleanInfo(w.info), status: w.status === 'absent' ? 'absent' : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
+    info: cleanInfo(w.info), status: ['absent', 'restored'].includes(w.status) ? w.status : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
   }));
   base.lock = d.lock ? { at: Number(d.lock.at) || Date.now(), fingerprint: cleanText(d.lock.fingerprint, 64), count: clampInt(d.lock.count, 0, 1e9, 0), tickets: clampInt(d.lock.tickets, 0, 1e9, 0) } : null;
   base.log = (d.log || []).map(l => ({ at: Number(l.at) || Date.now(), text: cleanText(l.text, 200) })).slice(-200);
@@ -13092,16 +13146,22 @@ function secureRandomInt(n) {
 }
 
 /* ---------- pool ---------- */
-function excludedIds() {
+/* Records from before draw groups, or from a deleted group, count as the first group. */
+const groupById = gid => S.groups.find(g => g.id === gid) || S.groups[0];
+const currentGroup = () => groupById(S.groupId);
+function excludedIds(group) {
   const out = new Set();
   for (const w of S.winners) {
-    // An absent winner never comes back; a winner is only returned if repeats are allowed.
-    if (w.status === 'absent' || S.settings.removeWinners) out.add(w.entryId);
+    if (w.status === 'restored') continue; // declared present and returned to the draw
+    const here = groupById(w.groupId).id === group.id;
+    // Absent: out of that draw group only. Otherwise the group's own rule decides.
+    if (w.status === 'absent') { if (here) out.add(w.entryId); continue; }
+    if (group.rule === 'any' || (group.rule === 'some' && group.from.includes(w.groupId)) || (group.once && here)) out.add(w.entryId);
   }
   return out;
 }
-function eligibleEntries() {
-  const out = excludedIds();
+function eligibleEntries(group = currentGroup()) {
+  const out = excludedIds(group);
   return S.entries.filter(e => !out.has(e.id));
 }
 function ticketTotal(list) { let t = 0; for (const e of list) t += e.tickets; return t; }
@@ -13830,12 +13890,13 @@ let modalResolve = null;
 function ask({ title, text = '', fields = [], ok = 'OK', danger = false }) {
   $('modalTitle').textContent = title;
   $('modalText').textContent = text;
-  $('modalFields').innerHTML = fields.map(f =>
-    `<label class="field">${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value == null ? '' : f.value)}" maxlength="${f.max || 160}"></label>`).join('');
+  $('modalFields').innerHTML = fields.map(f => f.choices
+    ? `<label class="field">${esc(f.label)}<select name="${f.name}">${f.choices.map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('')}</select></label>`
+    : `<label class="field">${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value == null ? '' : f.value)}" maxlength="${f.max || 160}"></label>`).join('');
   $('modalOk').textContent = ok;
   $('modalOk').className = 'btn ' + (danger ? 'danger' : 'primary');
   $('modal').hidden = false;
-  const first = $('modalFields').querySelector('input');
+  const first = $('modalFields').querySelector('input, select');
   (first || $('modalCancel')).focus();
   if (modalResolve) modalResolve(null);
   return new Promise(res => { modalResolve = res; });
@@ -13865,11 +13926,20 @@ function sizeWheel() {
 }
 
 /* ---------- prizes helpers ---------- */
+function ruleText(g) {
+  if (g.rule === 'any') return 'Past winners from every draw are left out';
+  const names = g.rule === 'some' ? S.groups.filter(x => x.id !== g.id && g.from.includes(x.id)).map(x => x.name) : [];
+  const base = names.length ? 'Winners of ' + names.join(', ') + ' are left out' : 'All registered can win';
+  return base + (g.once ? ', one win each in this draw' : ', repeat wins allowed');
+}
 const awarded = prizeId => S.winners.filter(w => w.prizeId === prizeId && w.status === 'won').length;
 const remaining = p => Math.max(0, p.qty - awarded(p.id));
+const prizesOf = group => S.prizes.filter(p => groupById(p.groupId).id === group.id);
 function currentPrize() {
-  let p = S.prizes.find(x => x.id === S.prizeId);
-  if (!p || !remaining(p)) p = S.prizes.find(x => remaining(x) > 0) || null;
+  S.groupId = currentGroup().id;
+  const mine = prizesOf(currentGroup());
+  let p = mine.find(x => x.id === S.prizeId);
+  if (!p || !remaining(p)) p = mine.find(x => remaining(x) > 0) || null;
   S.prizeId = p ? p.id : '';
   return p;
 }
@@ -13890,12 +13960,17 @@ function renderAll() {
 }
 
 function renderDraw() {
-  const pool = eligibleEntries();
   const prize = currentPrize();
-  const allGiven = S.prizes.length > 0 && !prize;
-  $('prizeSelect').innerHTML = S.prizes.length
+  const group = currentGroup();
+  const pool = eligibleEntries(group);
+  const mine = prizesOf(group);
+  const allGiven = mine.length > 0 && !prize;
+  $('groupPick').hidden = S.groups.length < 2;
+  $('groupSelect').innerHTML = S.groups.map(g => `<option value="${g.id}" ${g.id === group.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
+  $('ruleNote').textContent = ruleText(group);
+  $('prizeSelect').innerHTML = mine.length
     ? (prize ? '' : '<option value="">All prizes awarded</option>') +
-      S.prizes.map(p => `<option value="${p.id}" ${remaining(p) ? '' : 'disabled'} ${prize && p.id === prize.id ? 'selected' : ''}>${esc(p.name)} (${remaining(p)} left)</option>`).join('')
+      mine.map(p => `<option value="${p.id}" ${remaining(p) ? '' : 'disabled'} ${prize && p.id === prize.id ? 'selected' : ''}>${esc(p.name)} (${remaining(p)} left)</option>`).join('')
     : '<option value="">No prize list</option>';
   $('prizeName').textContent = prize ? prize.name : (allGiven ? 'All prizes awarded' : 'Open draw');
   $('prizeLeft').textContent = prize ? `${remaining(prize)} of ${prize.qty} still to draw` : (allGiven ? 'Add more under Prizes.' : 'Add prizes to draw them in order.');
@@ -13907,7 +13982,7 @@ function renderDraw() {
   if (!Wheel.spinning) {
     Wheel.setEntries(pool);
     $('readout').textContent = !S.entries.length ? 'Add entries to begin'
-      : !pool.length ? 'Everyone has been drawn'
+      : !pool.length ? 'No one left to draw here'
       : allGiven ? 'All prizes awarded' : 'Tap SPIN to draw';
     $('spinBtn').disabled = !pool.length || allGiven;
   }
@@ -13915,7 +13990,7 @@ function renderDraw() {
 
   const latest = S.winners.filter(w => w.status === 'won').slice(-8).reverse();
   $('recentList').innerHTML = latest.length
-    ? latest.map(w => `<li><strong>${esc(w.name)}</strong><small>${esc(w.prize || 'Open draw')}</small></li>`).join('')
+    ? latest.map(w => `<li><strong>${esc(w.name)}</strong><small>${esc([S.groups.length > 1 ? w.group : '', w.prize || 'Open draw'].filter(Boolean).join(' · '))}</small></li>`).join('')
     : '<li><small>No winners yet.</small></li>';
 }
 
@@ -13928,7 +14003,7 @@ function duplicateKeys() {
 function renderEntries() {
   const q = $('search').value.trim().toLocaleLowerCase();
   const dups = duplicateKeys();
-  const won = new Set(S.winners.map(w => w.entryId));
+  const won = new Set(S.winners.filter(w => w.status !== 'restored').map(w => w.entryId));
   let list = S.entries;
   if ($('dupOnly').checked) list = list.filter(e => dups.has(nameKey(e.name)));
   if (q) list = list.filter(e => (e.name + ' ' + e.office + ' ' + infoText(e)).toLocaleLowerCase().includes(q));
@@ -13953,25 +14028,66 @@ function renderEntries() {
   if (locked) $('lockBanner').textContent = `List locked ${fmtTime(S.lock.at)}: ${num(S.lock.count)} entries, ${num(S.lock.tickets)} tickets. Fingerprint ${S.lock.fingerprint}`;
 }
 
+let groupSig = '';
+function renderGroups() {
+  const sig = JSON.stringify(S.groups.map(g => [g.id, g.rule, g.once, g.from]));
+  if (sig === groupSig && $('groupRows').childElementCount === S.groups.length) return;
+  groupSig = sig;
+  $('groupRows').innerHTML = S.groups.map((g, i) => `
+    <div class="field-row group-row" data-id="${g.id}">
+      <input class="full" data-k="name" value="${esc(g.name)}" maxlength="40" aria-label="Draw group name">
+      <label class="field full">Who can win
+        <select data-k="rule">
+          <option value="any" ${g.rule === 'any' ? 'selected' : ''}>Leave out anyone who already won any draw</option>
+          <option value="some" ${g.rule === 'some' ? 'selected' : ''}>Leave out winners of chosen draws only</option>
+          <option value="all" ${g.rule === 'all' ? 'selected' : ''}>Include all registered, past winners too</option>
+        </select></label>
+      ${g.rule === 'some' ? `<div class="full opts"><span class="muted">Leave out winners of:</span>${S.groups.filter(x => x.id !== g.id).map(x =>
+        `<label class="check"><input type="checkbox" data-from="${x.id}" ${g.from.includes(x.id) ? 'checked' : ''}> <span data-name="${x.id}">${esc(x.name)}</span></label>`).join('') || '<span class="muted">add another group first</span>'}</div>` : ''}
+      <div class="full opts">
+        <label class="check"><input type="checkbox" data-k="once" ${g.once || g.rule === 'any' ? 'checked' : ''} ${g.rule === 'any' ? 'disabled' : ''}> One win per person in this draw</label>
+        <button type="button" class="btn small" data-move="-1" ${i ? '' : 'disabled'} aria-label="Move up">▲</button>
+        <button type="button" class="btn small" data-move="1" ${i < S.groups.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button>
+        <button type="button" class="btn small danger" data-remove ${S.groups.length > 1 ? '' : 'disabled'}>Remove</button>
+      </div>
+    </div>`).join('');
+}
+
 function renderPrizes() {
-  $('prizeList').innerHTML = S.prizes.map((p, i) => `
+  renderGroups();
+  const chosen = $('prizeGroup').value;
+  $('prizeGroup').innerHTML = S.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  $('prizeGroup').value = S.groups.some(g => g.id === chosen) ? chosen : S.groups[0].id;
+  $('prizeList').innerHTML = S.groups.map(g => {
+    const mine = prizesOf(g);
+    return `<li class="group-head"><strong>${esc(g.name)}</strong></li>` + (mine.map((p, i) => `
     <li>
       ${p.img ? `<img class="thumb" src="${p.img}" alt="">` : ''}
       <div class="grow"><strong>${i + 1}. ${esc(p.name)}</strong><small>${awarded(p.id)} of ${p.qty} awarded</small></div>
       <button class="btn small" data-up="${p.id}" ${i ? '' : 'disabled'} aria-label="Move up">▲</button>
-      <button class="btn small" data-down="${p.id}" ${i < S.prizes.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button>
+      <button class="btn small" data-down="${p.id}" ${i < mine.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button>
       <button class="btn small" data-editp="${p.id}">Edit</button>
       <button class="btn small danger" data-delp="${p.id}" aria-label="Remove">✕</button>
-    </li>`).join('') || '<li class="empty">No prizes yet. The wheel will run as an open draw.</li>';
+    </li>`).join('') || '<li><small>No prizes. This draw runs as an open draw.</small></li>');
+  }).join('');
 }
 
+const statusLabel = w => ({ won: 'Won', absent: 'Absent', restored: 'Returned to draw' })[w.status];
+const statusText = w => statusLabel(w) + (w.status === 'absent' && w.reason ? ': ' + esc(w.reason) : '');
+function filteredWinners() {
+  const f = $('winnerGroup').value;
+  return f ? S.winners.filter(w => groupById(w.groupId).id === f) : S.winners;
+}
 function renderWinners() {
-  $('winnersHeading').textContent = S.settings.title + ' · Winners';
-  $('winnerRows').innerHTML = S.winners.map((w, i) => `
+  const chosen = $('winnerGroup').value;
+  $('winnerGroup').innerHTML = '<option value="">All draws</option>' + S.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  $('winnerGroup').value = S.groups.some(g => g.id === chosen) ? chosen : '';
+  $('winnersHeading').textContent = S.settings.title + ' · Winners' + ($('winnerGroup').value ? ' · ' + groupById($('winnerGroup').value).name : '');
+  $('winnerRows').innerHTML = filteredWinners().map((w, i) => `
     <tr class="${w.status === 'absent' ? 'absent' : ''}">
-      <td>${i + 1}</td><td><strong>${esc(w.name)}</strong>${w.info && w.info.length ? `<br><small class="muted">${esc(infoText(w))}</small>` : ''}</td><td>${esc(w.office)}</td><td>${esc(w.prize || 'Open draw')}</td>
-      <td>${fmtTime(w.at)}</td><td>${w.status === 'absent' ? 'Absent' + (w.reason ? ': ' + esc(w.reason) : '') : 'Won'}</td>
-      <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button>` : ''}</td>
+      <td>${i + 1}</td><td><strong>${esc(w.name)}</strong>${w.info && w.info.length ? `<br><small class="muted">${esc(infoText(w))}</small>` : ''}</td><td>${esc(w.office)}</td><td>${esc(w.prize || 'Open draw')}<br><small class="muted">${esc(w.group || groupById(w.groupId).name)}</small></td>
+      <td>${fmtTime(w.at)}</td><td>${statusText(w)}${w.status !== 'absent' && w.reason ? `<br><small class="muted">${esc(w.reason)}</small>` : ''}</td>
+      <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button>` : w.status === 'absent' ? `<button class="btn small gold" data-present="${w.id}">Declare present</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="7" class="muted">No winners yet.</td></tr>';
   const prints = [...new Set(S.winners.map(w => w.fingerprint).filter(Boolean))];
   $('auditBox').innerHTML =
@@ -13983,7 +14099,6 @@ function renderSettings() {
   const st = S.settings;
   if (document.activeElement !== $('setTitle')) $('setTitle').value = st.title;
   $('logoRemove').hidden = !st.logo;
-  $('setRemove').checked = st.removeWinners;
   $('setSound').checked = st.sound;
   $('setVibrate').checked = st.vibrate;
   $('setDuration').value = st.duration;
@@ -14005,6 +14120,7 @@ function commit(msg) { renderAll(); saveState(); if (msg) toast(msg); }
 
 /* ---------- spinning ---------- */
 function setBusy(busy) {
+  $('groupSelect').disabled = busy;
   $('spinBtn').disabled = busy;
   $('prizeSelect').disabled = busy;
   $('presentBtn').disabled = busy;
@@ -14013,17 +14129,18 @@ function setBusy(busy) {
 
 function spin() {
   if (Wheel.spinning || !$('reveal').hidden || !$('modal').hidden || $('spinBtn').disabled) return;
-  const pool = eligibleEntries();
-  if (!pool.length) return;
   const prize = currentPrize();
-  if (S.prizes.length && !prize) return;
+  const group = currentGroup();
+  const pool = eligibleEntries(group);
+  if (!pool.length) return;
+  if (prizesOf(group).length && !prize) return;
   Wheel.setEntries(pool);
   const index = pickIndex(pool);
   const winner = pool[index];
   // Recorded before the wheel moves, so closing the app cannot undo a draw.
   const record = {
     id: uid(), entryId: winner.id, name: winner.name, office: winner.office, info: winner.info || [], tickets: winner.tickets,
-    prizeId: prize ? prize.id : '', prize: prize ? prize.name : '', at: Date.now(), status: 'won', reason: '',
+    groupId: group.id, group: group.name, prizeId: prize ? prize.id : '', prize: prize ? prize.name : '', at: Date.now(), status: 'won', reason: '',
     pool: pool.length, fingerprint: S.lock ? S.lock.fingerprint : listFingerprint(S.entries)
   };
   S.winners.push(record);
@@ -14046,6 +14163,7 @@ function spin() {
 
 function reveal(record, prize) {
   currentWinnerId = record.id;
+  $('revealLabel').textContent = S.groups.length > 1 ? record.group + ' · Winner' : 'Winner';
   $('revealName').textContent = record.name;
   $('revealOffice').textContent = publicText(record);
   $('revealPrize').textContent = record.prize ? 'wins ' + record.prize : '';
@@ -14070,17 +14188,45 @@ async function markAbsent(id) {
   if (!w) return false;
   const res = await ask({
     title: 'Mark as absent?',
-    text: `${w.name} stays in the record as absent and will not be drawn again. ${w.prize ? 'The prize goes back to be drawn.' : ''}`,
+    text: `${w.name} stays in the record as absent and will not be drawn again in this draw. ${w.prize ? 'The prize goes back to be drawn.' : ''}`,
     fields: [{ name: 'reason', label: 'Reason', value: 'Not present when called' }],
     ok: 'Mark absent', danger: true
   });
   if (!res) return false;
   w.status = 'absent';
   w.reason = cleanText(res.reason, 160);
+  S.groupId = groupById(w.groupId).id;
   if (w.prizeId) S.prizeId = w.prizeId;
   logEvent(`${w.name} marked absent (${w.reason || 'no reason'}).`);
   commit('Marked absent');
   return true;
+}
+
+/* For someone marked absent who was there after all. */
+async function markPresent(id) {
+  const w = S.winners.find(x => x.id === id);
+  if (!w || w.status !== 'absent') return;
+  const prize = S.prizes.find(p => p.id === w.prizeId);
+  const taken = !!prize && !remaining(prize);
+  const keep = ['keep', !w.prize ? 'Restore as a winner'
+    : taken ? `Give them ${w.prize} too (one more winner than planned)` : `Restore as winner of ${w.prize}`];
+  const back = ['back', 'Put their name back in the draw'];
+  const res = await ask({
+    title: 'Declare present?',
+    text: `${w.name} was marked absent.` + (taken ? ` ${w.prize} has already been drawn again.` : ''),
+    fields: [{ name: 'action', label: 'What should happen', choices: taken ? [back, keep] : [keep, back] }],
+    ok: 'Declare present'
+  });
+  if (!res || w.status !== 'absent') return;
+  // If the name was removed from the list in the meantime, put it back.
+  if (!S.entries.some(e => e.id === w.entryId)) {
+    S.entries.push({ id: w.entryId, name: w.name, office: w.office, tickets: w.tickets, info: w.info || [] });
+  }
+  const winner = res.action === 'keep';
+  w.status = winner ? 'won' : 'restored';
+  w.reason = 'Declared present ' + fmtTime(Date.now());
+  logEvent(`${w.name} declared present: ${winner ? 'restored as winner' + (w.prize ? ' of ' + w.prize : '') : 'returned to the draw'}.`);
+  commit(winner ? 'Restored as winner' : 'Name is back in the draw');
 }
 
 /* ---------- files ---------- */
@@ -14174,6 +14320,59 @@ function bind() {
   $('spinBtn').addEventListener('click', spin);
   $('wheel').addEventListener('click', spin);
   $('prizeSelect').addEventListener('change', e => { S.prizeId = e.target.value; commit(); });
+  $('groupSelect').addEventListener('change', e => { S.groupId = e.target.value; S.prizeId = ''; commit(); });
+  $('winnerGroup').addEventListener('change', renderWinners);
+
+  /* draw groups */
+  $('groupAdd').addEventListener('click', () => {
+    if (S.groups.length >= 20) return;
+    S.groups.push(newGroup('New draw'));
+    commit();
+  });
+  $('groupPreset').addEventListener('click', () => {
+    // An untouched "Main draw" is replaced, not kept beside the three.
+    const unused = S.groups.length === 1 && S.groups[0].name === 'Main draw' && !S.winners.length && !S.prizes.length;
+    const have = new Set(S.groups.map(g => g.name.toLowerCase()));
+    const add = ['Minor draw', 'Major draw', 'Special draw'].filter(n => !have.has(n.toLowerCase())).map(n => newGroup(n));
+    if (!add.length) return toast('Those draws are already there');
+    S.groups = (unused ? [] : S.groups).concat(add).slice(0, 20);
+    commit('Draw groups added');
+  });
+  $('groupRows').addEventListener('input', e => {
+    const row = e.target.closest('.group-row');
+    const g = row && S.groups.find(x => x.id === row.dataset.id);
+    if (!g) return;
+    const { k, from } = e.target.dataset;
+    if (k === 'name') {
+      g.name = cleanText(e.target.value, 40) || 'Draw';
+      document.querySelectorAll(`[data-name="${g.id}"]`).forEach(n => { n.textContent = g.name; });
+    } else {
+      if (from) g.from = e.target.checked ? [...new Set([...g.from, from])] : g.from.filter(x => x !== from);
+      else if (k === 'rule') g.rule = e.target.value;
+      else if (k === 'once') g.once = e.target.checked;
+      logEvent(`Rule for ${g.name}: ${ruleText(g)}.`);
+    }
+    commit();
+  });
+  $('groupRows').addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const i = S.groups.findIndex(g => g.id === btn.closest('.group-row').dataset.id);
+    const g = S.groups[i];
+    if (btn.dataset.move) {
+      const j = i + Number(btn.dataset.move);
+      [S.groups[i], S.groups[j]] = [S.groups[j], S.groups[i]];
+      return commit();
+    }
+    if (S.groups.length < 2) return;
+    if (S.winners.some(w => groupById(w.groupId).id === g.id)) return toast('This draw already has winners. Start a new raffle to remove it.');
+    const ok = await ask({ title: `Remove "${g.name}"?`, text: 'Its prizes are removed too.', ok: 'Remove', danger: true });
+    if (!ok) return;
+    S.prizes = S.prizes.filter(p => groupById(p.groupId).id !== g.id);
+    S.groups = S.groups.filter(x => x !== g);
+    S.groups.forEach(x => { x.from = x.from.filter(f => f !== g.id); });
+    commit('Draw removed');
+  });
   $('soundBtn').addEventListener('click', () => { S.settings.sound = !S.settings.sound; commit(); });
   $('presentBtn').addEventListener('click', () => setPresent(true));
   $('exitPresent').addEventListener('click', () => setPresent(false));
@@ -14299,9 +14498,11 @@ function bind() {
     if (!name) return;
     const qty = clampInt($('prizeQty').value, 1, 500, 1);
     const p = S.prizes.find(x => x.id === editingPrize);
-    if (p) { p.name = name; p.qty = qty; if (prizeImgData) p.img = prizeImgData; }
-    else S.prizes.push({ id: uid(), name, qty, img: prizeImgData });
+    const groupId = $('prizeGroup').value;
+    if (p) { p.name = name; p.qty = qty; p.groupId = groupId; if (prizeImgData) p.img = prizeImgData; }
+    else S.prizes.push({ id: uid(), name, qty, img: prizeImgData, groupId });
     resetPrizeForm();
+    $('prizeGroup').value = groupId;
     commit('Prize saved');
   });
   $('prizeCancel').addEventListener('click', resetPrizeForm);
@@ -14313,14 +14514,16 @@ function bind() {
     if (i < 0) return;
     const p = S.prizes[i];
     if (d.up || d.down) {
-      const j = i + (d.up ? -1 : 1);
+      const mine = prizesOf(groupById(p.groupId));
+      const other = mine[mine.indexOf(p) + (d.up ? -1 : 1)];
+      const j = S.prizes.indexOf(other);
       [S.prizes[i], S.prizes[j]] = [S.prizes[j], S.prizes[i]];
       S.prizeId = '';
       return commit();
     }
     if (d.editp) {
       editingPrize = p.id; prizeImgData = '';
-      $('prizeTitle').value = p.name; $('prizeQty').value = p.qty;
+      $('prizeTitle').value = p.name; $('prizeQty').value = p.qty; $('prizeGroup').value = groupById(p.groupId).id;
       $('prizeImgPreview').hidden = !p.img; if (p.img) $('prizeImgPreview').src = p.img;
       $('prizeFormTitle').textContent = 'Edit prize';
       $('prizeSave').textContent = 'Save';
@@ -14339,12 +14542,14 @@ function bind() {
   $('winnerRows').addEventListener('click', ev => {
     const b = ev.target.closest('[data-absent]');
     if (b) markAbsent(b.dataset.absent);
+    const p = ev.target.closest('[data-present]');
+    if (p) markPresent(p.dataset.present);
   });
   $('printBtn').addEventListener('click', () => window.print());
   $('exportWinnersBtn').addEventListener('click', () => {
-    const extra = infoLabels(S.winners);
-    saveFile(`winners_${stamp()}.csv`, toCsv([['No', 'Winner', 'Office', 'Prize', 'Drawn', 'Status', 'Reason', 'Entries in draw', 'List fingerprint', ...extra],
-      ...S.winners.map((w, i) => [i + 1, w.name, w.office, w.prize || 'Open draw', fmtTime(w.at), w.status === 'absent' ? 'Absent' : 'Won', w.reason, w.pool, w.fingerprint, ...extra.map(l => infoValue(w, l))])]), 'text/csv');
+    const extra = infoLabels(filteredWinners());
+    saveFile(`winners_${stamp()}.csv`, toCsv([['No', 'Winner', 'Office', 'Draw group', 'Prize', 'Drawn', 'Status', 'Reason', 'Entries in draw', 'List fingerprint', ...extra],
+      ...filteredWinners().map((w, i) => [i + 1, w.name, w.office, w.group || groupById(w.groupId).name, w.prize || 'Open draw', fmtTime(w.at), statusLabel(w), w.reason, w.pool, w.fingerprint, ...extra.map(l => infoValue(w, l))])]), 'text/csv');
   });
   $('newRaffleBtn').addEventListener('click', async () => {
     const res = await ask({ title: 'Start a new raffle?', text: 'This clears the winners, the activity record and the lock. Entries and prizes stay. Export the winners first. Type NEW to confirm.',
@@ -14367,11 +14572,6 @@ function bind() {
   $('themes').addEventListener('click', e => {
     const b = e.target.closest('[data-theme-pick]');
     if (b) { S.settings.theme = b.dataset.themePick; commit(); }
-  });
-  $('setRemove').addEventListener('change', e => {
-    S.settings.removeWinners = e.target.checked;
-    logEvent(e.target.checked ? 'Rule: a winner cannot win again.' : 'Rule: winners may win again.');
-    commit();
   });
   $('setSound').addEventListener('change', e => { S.settings.sound = e.target.checked; commit(); });
   $('setVibrate').addEventListener('change', e => { S.settings.vibrate = e.target.checked; commit(); });
