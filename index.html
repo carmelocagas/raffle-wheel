@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="gold">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Raffle Wheel">
+<meta name="format-detection" content="telephone=no">
+<title>Raffle Wheel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>:root, [data-theme="gold"] {
+  --bg: #0d0b1e; --bg2: #1c1642; --surface: #19163a; --surface2: #252150;
+  --line: #37316e; --text: #f5f3ff; --muted: #aaa4d6;
+  --accent: #f5c451; --accent2: #ff7a59; --on-accent: #241a02;
+  --primary: #6d5efc; --on-primary: #ffffff; --danger: #ff5d73; --ok: #4ade80;
+  --w1: #6d5efc; --w2: #f5c451; --w3: #e8457c; --w4: #22b8cf; --w5: #ff7a59; --w6: #3bb273;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f4f5fb; --bg2: #e4e7ff; --surface: #ffffff; --surface2: #f0f1f9;
+  --line: #d6d9ea; --text: #17173a; --muted: #5d6083;
+  --accent: #b7791f; --accent2: #c2410c; --on-accent: #ffffff;
+  --primary: #4338ca; --danger: #c0264a; --ok: #15803d;
+  --w1: #4f46e5; --w2: #f2b134; --w3: #db2777; --w4: #0e9bb5; --w5: #ea6a3c; --w6: #2f9e63;
+  color-scheme: light;
+}
+[data-theme="emerald"] {
+  --bg: #04160f; --bg2: #0b3b2a; --surface: #0c2a1f; --surface2: #123a2b;
+  --line: #1f5a43; --text: #effdf6; --muted: #9bcbb5;
+  --accent: #f3cf6b; --primary: #10a36f;
+  --w1: #10a36f; --w2: #f3cf6b; --w3: #0b6b4c; --w4: #e9f5ee; --w5: #c9962b; --w6: #2bb8a3;
+}
+[data-theme="festive"] {
+  --bg: #1f0508; --bg2: #4d0d17; --surface: #360a11; --surface2: #48101a;
+  --line: #7c2530; --text: #fff5f0; --muted: #e3b0ae;
+  --accent: #ffd166; --primary: #d62839;
+  --w1: #d62839; --w2: #ffd166; --w3: #1b7f4c; --w4: #fdf0d5; --w5: #9d0208; --w6: #2a9d8f;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--text); font-size: 15px; line-height: 1.45;
+  background: radial-gradient(1200px 700px at 50% -10%, var(--bg2), var(--bg) 70%) fixed var(--bg);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+h1, h2 { margin: 0; line-height: 1.2; }
+h1 { font-size: 1.15rem; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+h2 { font-size: 1.05rem; }
+.muted { color: var(--muted); font-size: .9rem; margin: 0; }
+.eyebrow { text-transform: uppercase; letter-spacing: .16em; font-size: .72rem; color: var(--accent); font-weight: 700; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 10px calc(18px + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand img { height: 36px; width: 36px; object-fit: contain; }
+.brand-mark { width: 30px; height: 30px; border-radius: 50%; flex: none; border: 2px solid var(--accent);
+  background: conic-gradient(var(--w1) 0 60deg, var(--w2) 0 120deg, var(--w3) 0 180deg, var(--w4) 0 240deg, var(--w5) 0 300deg, var(--w6) 0); }
+.tabs { display: flex; gap: 4px; }
+.tabs button { display: flex; align-items: center; gap: 7px; background: none; border: 0; color: var(--muted);
+  font: inherit; font-weight: 600; padding: 9px 13px; border-radius: 10px; cursor: pointer; }
+.tabs svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button.active { color: var(--text); background: var(--surface2); box-shadow: inset 0 -2px 0 var(--accent); }
+
+main { flex: 1; min-height: 0; position: relative; }
+.view { display: none; position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch;
+  padding: 16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+.view.active { display: block; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 16px; max-width: 1200px; margin: 0 auto; align-items: start; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row > input { flex: 1; min-width: 0; }
+.row.wrap { flex-wrap: wrap; }
+.row.center { justify-content: center; flex-wrap: wrap; }
+.row.end { justify-content: flex-end; }
+
+input, textarea, select {
+  font: inherit; font-size: 16px; color: var(--text); background: var(--surface2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%;
+}
+input.narrow { flex: 0 0 84px; }
+input[type="checkbox"] { width: 20px; height: 20px; flex: none; accent-color: var(--primary); }
+input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+textarea { resize: vertical; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; gap: 10px; align-items: center; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+code { background: var(--surface2); padding: 1px 6px; border-radius: 5px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; font: inherit; font-weight: 650; cursor: pointer;
+  color: var(--text); background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; min-height: 42px; }
+.btn:hover { filter: brightness(1.12); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn.gold { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+.btn.small { min-height: 34px; padding: 4px 10px; font-size: .85rem; }
+
+.pill { display: inline-block; font-size: .8rem; padding: 1px 9px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line); }
+.pill.warn { color: var(--accent); border-color: var(--accent); }
+.banner { max-width: 1200px; margin: 0 auto 16px; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; word-break: break-all; }
+
+/* Draw */
+.draw-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 16px; height: 100%; }
+.prize-card, .recent { align-self: center; max-height: 100%; overflow: auto; }
+.prize-name { font-size: 1.6rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+#prizePhoto { width: 100%; max-height: 180px; object-fit: contain; border-radius: 12px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stats div { background: var(--surface2); border-radius: 12px; padding: 10px; text-align: center; }
+.stats b { display: block; font-size: 1.5rem; }
+.stats span { color: var(--muted); font-size: .75rem; }
+.recent ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.recent li { background: var(--surface2); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; }
+.recent li small { display: block; color: var(--muted); }
+
+.stage { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; min-width: 0; }
+.readout { width: 100%; max-width: 640px; text-align: center; font-weight: 800; font-size: clamp(1.15rem, 3.4vw, 2rem);
+  padding: 8px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.wheel-box { flex: 1; min-height: 200px; width: 100%; display: flex; align-items: center; justify-content: center; }
+.wheel-wrap { position: relative; width: 300px; height: 300px; }
+#wheel { width: 100%; height: 100%; display: block; border-radius: 50%; touch-action: manipulation; cursor: pointer;
+  box-shadow: 0 0 0 6px var(--accent), 0 0 0 11px var(--surface), 0 0 60px -6px var(--accent); }
+.pointer { position: absolute; top: -12px; left: 50%; width: 36px; height: 46px; margin-left: -18px; z-index: 2;
+  background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 20%;
+  filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+.pointer::after { content: ""; position: absolute; inset: 4px 6px 12px; background: var(--accent2); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.pointer.tick { animation: tick .09s ease-out; }
+@keyframes tick { 50% { transform: rotate(-14deg); } }
+.hub { position: absolute; top: 50%; left: 50%; width: 24%; height: 24%; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 5px solid var(--text); background: var(--accent); color: var(--on-accent);
+  font: inherit; font-weight: 900; font-size: clamp(.95rem, 2.6vmin, 1.6rem); letter-spacing: .08em; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.hub:disabled { opacity: .75; cursor: default; }
+.stage-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; flex: none; }
+
+/* Lists and table */
+.list-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.list-head input { max-width: 280px; }
+.list { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; }
+.list.tall { max-height: 62vh; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.list .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.list small { color: var(--muted); display: block; }
+.list li.dup .grow strong { color: var(--accent); }
+.list li.out .grow { opacity: .5; }
+.list li.empty { color: var(--muted); justify-content: center; padding: 26px; border: 0; }
+.thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; flex: none; }
+.thumb.big { width: 120px; height: 120px; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+tr.absent td { opacity: .55; }
+.audit { font-size: .82rem; color: var(--muted); word-break: break-all; }
+.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.swatches button { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); cursor: pointer; }
+.swatches button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+/* Overlays */
+.overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(5, 4, 16, .8); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.reveal-card, .modal-card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+  padding: 26px; width: 100%; max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.reveal-card { max-width: 780px; text-align: center; border: 2px solid var(--accent); animation: pop .5s cubic-bezier(.2,1.5,.4,1); }
+.modal-card { max-width: 440px; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } }
+.reveal-name { font-size: clamp(2rem, 7vw, 4.2rem); font-weight: 900; line-height: 1.08; overflow-wrap: anywhere; }
+.reveal-office { font-size: 1.15rem; color: var(--muted); }
+.reveal-prize { font-size: clamp(1.2rem, 3vw, 1.8rem); font-weight: 700; color: var(--accent); }
+#revealPhoto { max-height: 26vh; max-width: 100%; align-self: center; border-radius: 14px; }
+.toast { position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 30;
+  background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 99px; font-weight: 600; opacity: 0; pointer-events: none;
+  transition: .25s; max-width: 92vw; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Presentation */
+body.present .topbar { justify-content: center; border: 0; }
+body.present .tabs, body.present .stage-actions { display: none; }
+body.present h1 { font-size: clamp(1.3rem, 3.5vw, 2.4rem); }
+body.present #prizeSelect { display: none; }
+#exitPresent { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 10; opacity: .55; }
+
+/* Tablets and narrow laptops */
+@media (max-width: 1050px) {
+  .draw-layout { grid-template-columns: 230px minmax(0, 1fr); }
+  .recent { display: none; }
+}
+
+/* Phones (portrait) and small tablets: bottom tab bar */
+@media (max-width: 760px) {
+  .topbar { justify-content: center; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--surface); border-top: 1px solid var(--line);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); justify-content: space-around; }
+  .tabs button { flex: 1; flex-direction: column; gap: 2px; font-size: .7rem; padding: 6px 2px; }
+  main { margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .view { padding: 12px; }
+  body.present main { margin-bottom: 0; }
+  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .draw-layout { display: flex; flex-direction: column; gap: 10px; }
+  .prize-card { align-self: stretch; flex: none; padding: 10px 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; align-items: center; overflow: visible; }
+  .prize-card .eyebrow, .prize-card select { grid-column: 1 / -1; }
+  .prize-card select { padding: 6px 10px; }
+  .prize-name { font-size: 1.1rem; }
+  #prizePhoto { display: none; }
+  #prizeLeft { grid-column: 1; }
+  .stats { grid-column: 2; grid-row: 3 / span 2; }
+  .stats div { padding: 4px 8px; }
+  .stats b { font-size: 1.05rem; }
+  .stage { flex: 1; }
+  .wheel-box { min-height: 250px; }
+  .list, .list.tall { max-height: none; }
+  .list-head input { max-width: none; }
+}
+
+/* Phones held sideways */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { padding-top: 4px; padding-bottom: 4px; }
+  .brand { display: none; }
+  .topbar { justify-content: center; }
+  body.present .brand { display: flex; }
+  .tabs { position: static; border: 0; background: none; padding: 0; }
+  .tabs button { flex-direction: row; font-size: .8rem; }
+  main { margin-bottom: 0; }
+  .draw-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 10px; }
+  .prize-card { display: flex; align-self: stretch; overflow: auto; }
+  .recent, .stage-actions { display: none; }
+  .stage { gap: 6px; }
+  .readout { font-size: 1.05rem; padding: 3px 10px; }
+  .wheel-box { min-height: 0; }
+}
+
+@media print {
+  :root, [data-theme] { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --line: #999; --accent: #000; }
+  body { background: #fff; overflow: visible; display: block; height: auto; }
+  .topbar, .noprint, .view, #toast, .overlay { display: none !important; }
+  #view-winners { display: block !important; position: static; overflow: visible; padding: 0; }
+  main { margin: 0; }
+  .card { border: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .reveal-card { animation: none; } .pointer.tick { animation: none; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img id="brandLogo" alt="" hidden>
+    <span id="brandMark" class="brand-mark" aria-hidden="true"></span>
+    <h1 id="brandTitle">Year-End Raffle</h1>
+  </div>
+  <nav class="tabs" aria-label="Sections">
+    <button data-view="draw" class="active"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg><span>Draw</span></button>
+    <button data-view="entries"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M18 15c3 .5 4 3 4 6"/></svg><span>Entries</span></button>
+    <button data-view="prizes"><svg viewBox="0 0 24 24"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C9 9 7 8 7 6s3-3 5 3c2-6 5-5 5-3s-2 3-5 3"/></svg><span>Prizes</span></button>
+    <button data-view="winners"><svg viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v4M8 21h8l-1-3H9z"/></svg><span>Winners</span></button>
+    <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span></button>
+  </nav>
+</header>
+
+<main>
+  <!-- DRAW -->
+  <section id="view-draw" class="view active">
+    <div class="draw-layout">
+      <aside class="prize-card card">
+        <label for="prizeSelect" class="eyebrow">Now drawing</label>
+        <select id="prizeSelect"></select>
+        <img id="prizePhoto" alt="" hidden>
+        <div id="prizeName" class="prize-name">Open draw</div>
+        <div id="prizeLeft" class="muted"></div>
+        <div class="stats">
+          <div><b id="statEntries">0</b><span>in the draw</span></div>
+          <div><b id="statTickets">0</b><span>tickets</span></div>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <div class="readout" id="readout" aria-live="off">Add entries to begin</div>
+        <div class="wheel-box" id="wheelBox">
+          <div class="wheel-wrap" id="wheelWrap">
+            <canvas id="wheel" role="img" aria-label="Raffle wheel"></canvas>
+            <div class="pointer" id="pointer"></div>
+            <button id="spinBtn" class="hub">SPIN</button>
+          </div>
+        </div>
+        <div class="stage-actions">
+          <button id="presentBtn" class="btn ghost">Presentation mode</button>
+          <button id="soundBtn" class="btn ghost" aria-pressed="true">Sound: On</button>
+          <button id="demoBtn" class="btn ghost" hidden>Load sample names</button>
+        </div>
+      </div>
+
+      <aside class="recent card">
+        <div class="eyebrow">Latest winners</div>
+        <ol id="recentList"></ol>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ENTRIES -->
+  <section id="view-entries" class="view">
+    <div id="lockBanner" class="banner" hidden></div>
+    <div class="grid2">
+      <div class="stack">
+        <form id="addForm" class="card">
+          <h2>Add one</h2>
+          <input id="addName" placeholder="Name" maxlength="120" required autocomplete="off">
+          <div class="row">
+            <input id="addOffice" placeholder="Office (optional)" maxlength="80" autocomplete="off">
+            <input id="addTickets" type="number" min="1" max="1000" value="1" inputmode="numeric" aria-label="Tickets" class="narrow">
+          </div>
+          <button class="btn primary">Add entry</button>
+        </form>
+        <div class="card">
+          <h2>Paste a list</h2>
+          <p class="muted">One name per line. Copying columns from Excel (Name, Office, Tickets) works too. Commas stay part of the name. To add an office by hand use <code>Name | Office | 2</code>.</p>
+          <textarea id="pasteBox" rows="6" placeholder="DELA CRUZ, Juan&#10;SANTOS, Maria | Treasury&#10;REYES, Ana | Budget | 3"></textarea>
+          <div class="row">
+            <button id="pasteBtn" class="btn primary">Add list</button>
+            <label class="btn">Import CSV<input id="csvInput" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label>
+          </div>
+        </div>
+      </div>
+      <div class="card list-card">
+        <div class="list-head">
+          <h2>Entries <span id="entryCount" class="pill">0</span></h2>
+          <input id="search" type="search" placeholder="Search name or office">
+        </div>
+        <label class="check"><input type="checkbox" id="dupOnly"> Show duplicates only <span id="dupCount" class="pill warn" hidden></span></label>
+        <ul id="entryList" class="list"></ul>
+        <button id="moreBtn" class="btn ghost" hidden>Show more</button>
+        <div class="row wrap">
+          <button id="lockBtn" class="btn gold">Lock entry list</button>
+          <button id="dedupeBtn" class="btn">Remove duplicates</button>
+          <button id="exportEntriesBtn" class="btn">Export CSV</button>
+          <button id="clearBtn" class="btn danger">Clear all</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIZES -->
+  <section id="view-prizes" class="view">
+    <div class="grid2">
+      <form id="prizeForm" class="card">
+        <h2 id="prizeFormTitle">Add a prize</h2>
+        <input id="prizeTitle" placeholder="Prize, e.g. Rice cooker" maxlength="80" required autocomplete="off">
+        <label class="field">How many winners <input id="prizeQty" type="number" min="1" max="500" value="1" inputmode="numeric"></label>
+        <label class="btn">Choose photo (optional)<input id="prizeImg" type="file" accept="image/*" hidden></label>
+        <img id="prizeImgPreview" class="thumb big" alt="" hidden>
+        <div class="row">
+          <button class="btn primary" id="prizeSave">Add prize</button>
+          <button type="button" class="btn ghost" id="prizeCancel" hidden>Cancel</button>
+        </div>
+      </form>
+      <div class="card">
+        <h2>Draw order</h2>
+        <p class="muted">Prizes are drawn from the top. Put consolation prizes first and the grand prize last.</p>
+        <ul id="prizeList" class="list tall"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- WINNERS -->
+  <section id="view-winners" class="view">
+    <div class="card printable">
+      <div class="list-head">
+        <h2 id="winnersHeading">Winners</h2>
+        <div class="row noprint">
+          <button id="printBtn" class="btn">Print</button>
+          <button id="exportWinnersBtn" class="btn">Export CSV</button>
+          <button id="newRaffleBtn" class="btn danger">Start a new raffle</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Winner</th><th>Office</th><th>Prize</th><th>Drawn</th><th>Status</th><th class="noprint"></th></tr></thead>
+          <tbody id="winnerRows"></tbody>
+        </table>
+      </div>
+      <div id="auditBox" class="audit"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="view">
+    <div class="grid2">
+      <div class="card">
+        <h2>Event</h2>
+        <label class="field">Title <input id="setTitle" maxlength="60"></label>
+        <label class="btn">Upload logo<input id="logoInput" type="file" accept="image/*" hidden></label>
+        <button id="logoRemove" class="btn ghost" hidden>Remove logo</button>
+        <div class="eyebrow">Theme</div>
+        <div class="swatches" id="themes">
+          <button data-theme-pick="gold">Gold night</button>
+          <button data-theme-pick="light">Daylight</button>
+          <button data-theme-pick="emerald">Emerald</button>
+          <button data-theme-pick="festive">Festive</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Draw rules</h2>
+        <label class="check"><input type="checkbox" id="setRemove"> A winner cannot win again</label>
+        <label class="field">Spin duration: <b id="durOut"></b>
+          <input type="range" id="setDuration" min="3" max="20" step="1"></label>
+        <label class="check"><input type="checkbox" id="setSound"> Sound effects</label>
+        <label class="check"><input type="checkbox" id="setVibrate"> Vibrate on phones that support it</label>
+      </div>
+      <div class="card">
+        <h2>Backup</h2>
+        <p class="muted">Everything is stored only on this device. Save a backup file before and after the event.</p>
+        <div class="row wrap">
+          <button id="backupBtn" class="btn primary">Save backup</button>
+          <label class="btn">Restore backup<input id="restoreInput" type="file" accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Fairness</h2>
+        <p class="muted">Each winner is picked with the device's cryptographic random generator before the wheel moves, and every ticket has an equal chance. There is no setting to choose a winner.</p>
+        <div id="installNote" class="muted"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="reveal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="revealName">
+  <canvas id="confetti"></canvas>
+  <div class="reveal-card">
+    <div class="eyebrow">Winner</div>
+    <div id="revealName" class="reveal-name"></div>
+    <div id="revealOffice" class="reveal-office"></div>
+    <img id="revealPhoto" alt="" hidden>
+    <div id="revealPrize" class="reveal-prize"></div>
+    <div class="row center">
+      <button id="revealOk" class="btn gold">Confirm</button>
+      <button id="revealAbsent" class="btn ghost">Absent, redraw</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="overlay" hidden role="dialog" aria-modal="true">
+  <form id="modalForm" class="modal-card">
+    <h2 id="modalTitle"></h2>
+    <p id="modalText" class="muted"></p>
+    <div id="modalFields"></div>
+    <div class="row end">
+      <button type="button" class="btn ghost" id="modalCancel">Cancel</button>
+      <button class="btn primary" id="modalOk">OK</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<button id="exitPresent" class="btn ghost" hidden>Exit presentation</button>
+
+<script>'use strict';
+/* Core: state, storage, randomness, parsing. No DOM work here. */
+
+const DB_NAME = 'raffle-wheel';
+const PALETTE_KEYS = ['--w1', '--w2', '--w3', '--w4', '--w5', '--w6'];
+
+function freshState() {
+  return {
+    v: 1,
+    settings: { title: 'Year-End Raffle', logo: '', theme: 'gold', duration: 8, sound: true, vibrate: true, removeWinners: true },
+    entries: [],   // {id, name, office, tickets}
+    prizes: [],    // {id, name, qty, img}
+    winners: [],   // {id, entryId, name, office, tickets, prizeId, prize, at, status, reason, pool, fingerprint}
+    lock: null,    // {at, fingerprint, count, tickets}
+    log: [],       // {at, text}
+    prizeId: ''
+  };
+}
+
+let S = freshState();
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clampInt = (v, lo, hi, dflt) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+const cleanText = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+const nameKey = n => n.toLocaleUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/* ---------- storage: IndexedDB, falling back to localStorage ---------- */
+let dbPromise = null;
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('no indexedDB'));
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    setTimeout(() => reject(new Error('indexedDB timeout')), 3000);
+  });
+  return dbPromise;
+}
+async function loadState() {
+  let data = null;
+  try {
+    const db = await openDb();
+    data = await new Promise((resolve, reject) => {
+      const r = db.transaction('kv').objectStore('kv').get('state');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  } catch (e) { /* use fallback below */ }
+  try {
+    const raw = localStorage.getItem(DB_NAME);
+    if (raw) { const local = JSON.parse(raw); if (!data || (local.savedAt || 0) > (data.savedAt || 0)) data = local; }
+  } catch (e) { /* storage unavailable */ }
+  if (data) S = sanitizeState(data);
+}
+let saveWarned = false;
+async function saveState() {
+  S.savedAt = Date.now();
+  const snapshot = JSON.parse(JSON.stringify(S));
+  try {
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(snapshot, 'state');
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+    try { localStorage.removeItem(DB_NAME); } catch (e) { /* ignore */ }
+  } catch (e) {
+    try { localStorage.setItem(DB_NAME, JSON.stringify(snapshot)); }
+    catch (err) {
+      if (!saveWarned) { saveWarned = true; alert('This browser is not saving data. Use Settings > Save backup, and avoid private browsing.'); }
+    }
+  }
+}
+
+/* Rebuild a state from untrusted JSON (storage or a restored backup). */
+function sanitizeState(d) {
+  const base = freshState();
+  if (!d || typeof d !== 'object' || !Array.isArray(d.entries)) return base;
+  const image = v => (typeof v === 'string' && v.startsWith('data:image/')) ? v : '';
+  const id = v => /^[a-z0-9]{1,40}$/i.test(v) ? String(v) : uid();
+  const st = d.settings || {};
+  base.settings = {
+    title: cleanText(st.title, 60) || base.settings.title,
+    logo: image(st.logo),
+    theme: ['gold', 'light', 'emerald', 'festive'].includes(st.theme) ? st.theme : 'gold',
+    duration: clampInt(st.duration, 3, 20, 8),
+    sound: st.sound !== false, vibrate: st.vibrate !== false, removeWinners: st.removeWinners !== false
+  };
+  base.entries = d.entries.map(e => ({ id: id(e.id), name: cleanText(e.name, 120), office: cleanText(e.office, 80), tickets: clampInt(e.tickets, 1, 1000, 1) })).filter(e => e.name);
+  base.prizes = (d.prizes || []).map(p => ({ id: id(p.id), name: cleanText(p.name, 80), qty: clampInt(p.qty, 1, 500, 1), img: image(p.img) })).filter(p => p.name);
+  base.winners = (d.winners || []).map(w => ({
+    id: id(w.id), entryId: id(w.entryId), name: cleanText(w.name, 120), office: cleanText(w.office, 80), tickets: clampInt(w.tickets, 1, 1000, 1),
+    prizeId: w.prizeId ? id(w.prizeId) : '', prize: cleanText(w.prize, 80), at: Number(w.at) || Date.now(),
+    status: w.status === 'absent' ? 'absent' : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
+  }));
+  base.lock = d.lock ? { at: Number(d.lock.at) || Date.now(), fingerprint: cleanText(d.lock.fingerprint, 64), count: clampInt(d.lock.count, 0, 1e9, 0), tickets: clampInt(d.lock.tickets, 0, 1e9, 0) } : null;
+  base.log = (d.log || []).map(l => ({ at: Number(l.at) || Date.now(), text: cleanText(l.text, 200) })).slice(-200);
+  base.prizeId = d.prizeId ? id(d.prizeId) : '';
+  base.savedAt = Number(d.savedAt) || 0;
+  return base;
+}
+
+/* ---------- randomness ---------- */
+/* Uniform integer in [0, n) using rejection sampling, so there is no modulo bias. */
+function secureRandomInt(n) {
+  if (!(n > 0 && n <= 0xffffffff)) throw new Error('bad range');
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+/* ---------- pool ---------- */
+function excludedIds() {
+  const out = new Set();
+  for (const w of S.winners) {
+    // An absent winner never comes back; a winner is only returned if repeats are allowed.
+    if (w.status === 'absent' || S.settings.removeWinners) out.add(w.entryId);
+  }
+  return out;
+}
+function eligibleEntries() {
+  const out = excludedIds();
+  return S.entries.filter(e => !out.has(e.id));
+}
+function ticketTotal(list) { let t = 0; for (const e of list) t += e.tickets; return t; }
+function pickIndex(list) {
+  let r = secureRandomInt(ticketTotal(list));
+  for (let i = 0; i < list.length; i++) { r -= list[i].tickets; if (r < 0) return i; }
+  return list.length - 1;
+}
+
+/* ---------- SHA-256 (works from a local file, where crypto.subtle may not) ---------- */
+function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const K = [], H = [];
+  for (let n = 2, c = 0; c < 64; n++) {
+    let prime = true;
+    for (let f = 2; f * f <= n; f++) if (n % f === 0) { prime = false; break; }
+    if (!prime) continue;
+    if (c < 8) H[c] = (Math.pow(n, 1 / 2) * 0x100000000) >>> 0;
+    K[c++] = (Math.pow(n, 1 / 3) * 0x100000000) >>> 0;
+  }
+  const len = ((bytes.length + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(len);
+  m.set(bytes); m[bytes.length] = 0x80;
+  const view = new DataView(m.buffer);
+  view.setUint32(len - 4, (bytes.length * 8) >>> 0);
+  view.setUint32(len - 8, Math.floor(bytes.length / 0x20000000));
+  const w = new Array(64);
+  const rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < len; off += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = view.getUint32(off + i * 4);
+      else {
+        const s0 = rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        const s1 = rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+  }
+  return H.map(v => v.toString(16).padStart(8, '0')).join('');
+}
+const listFingerprint = entries => sha256(JSON.stringify(entries.map(e => [e.name, e.office, e.tickets])));
+
+/* ---------- parsing ---------- */
+function makeEntry(name, office, tickets) {
+  const n = cleanText(name, 120);
+  if (!n) return null;
+  return { id: uid(), name: n, office: cleanText(office, 80), tickets: clampInt(tickets || 1, 1, 1000, 1) };
+}
+
+/* Pasted text: tab columns (from Excel) or "Name | Office | Tickets". Commas belong to the name. */
+function parsePasted(text) {
+  const rows = String(text).split(/\r?\n/).filter(l => l.trim()).map(l => l.split(l.includes('\t') ? '\t' : '|'));
+  return rowsToEntries(rows);
+}
+
+function parseDelimited(text) {
+  text = String(text).replace(/^﻿/, '');
+  const first = text.split(/\r?\n/, 1)[0];
+  const delim = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === '') quoted = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  row.push(cell); rows.push(row);
+  return rows.filter(r => r.some(c => c.trim()));
+}
+
+/* Recognises a header row; otherwise columns are Name, Office, Tickets. */
+function rowsToEntries(rows) {
+  if (!rows.length) return [];
+  const head = rows[0].map(c => c.toLowerCase().replace(/[^a-z]/g, ''));
+  const find = (...names) => head.findIndex(h => names.includes(h));
+  const col = {
+    name: find('name', 'fullname', 'employeename', 'employee', 'participant', 'entry'),
+    last: find('lastname', 'surname', 'familyname'),
+    first: find('firstname', 'givenname'),
+    office: find('office', 'department', 'officedepartment', 'unit', 'division'),
+    tickets: find('tickets', 'ticket', 'entries', 'chances', 'noofentries')
+  };
+  const hasHeader = col.name >= 0 || (col.last >= 0 && col.first >= 0);
+  if (!hasHeader) return rows.map(r => makeEntry(r[0], r[1], r[2])).filter(Boolean);
+  return rows.slice(1).map(r => {
+    let name = col.name >= 0 ? r[col.name] : '';
+    if (!name && col.last >= 0) name = [r[col.last], r[col.first]].map(x => (x || '').trim()).filter(Boolean).join(', ');
+    return makeEntry(name, col.office >= 0 ? r[col.office] : '', col.tickets >= 0 ? r[col.tickets] : 1);
+  }).filter(Boolean);
+}
+
+function toCsv(rows) {
+  return '﻿' + rows.map(r => r.map(v => {
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheet formula injection
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }).join(',')).join('\r\n');
+}
+
+/* Wheel drawing, spin animation, sound and confetti. */
+
+const TAU = Math.PI * 2;
+const LABEL_LIMIT = 100; // above this, names are unreadable on slices
+
+const Wheel = {
+  canvas: null, list: [], starts: [], total: 0, rotation: 0, size: 0,
+  face: document.createElement('canvas'),
+  spinning: false,
+
+  init(canvas) { this.canvas = canvas; },
+
+  setEntries(list) {
+    this.list = list;
+    this.starts = [];
+    let t = 0;
+    for (const e of list) { this.starts.push(t); t += e.tickets; }
+    this.total = t;
+    this.render();
+  },
+
+  resize(size) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const px = Math.round(size * dpr);
+    if (px === this.size) return;
+    this.size = px;
+    this.canvas.width = this.canvas.height = this.face.width = this.face.height = px;
+    this.render();
+  },
+
+  /* Paint the wheel once off-screen; spinning only rotates that picture. */
+  render() {
+    if (!this.size) return;
+    const g = this.face.getContext('2d');
+    const css = getComputedStyle(document.documentElement);
+    const colors = PALETTE_KEYS.map(k => css.getPropertyValue(k).trim());
+    const s = this.size, r = s / 2;
+    g.clearRect(0, 0, s, s);
+    g.save();
+    g.translate(r, r);
+    const n = this.list.length;
+    if (!n) {
+      for (let i = 0; i < 12; i++) {
+        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, i * TAU / 12, (i + 1) * TAU / 12);
+        g.fillStyle = colors[i % colors.length]; g.fill();
+      }
+      g.restore(); this.paint(); return;
+    }
+    const many = n > LABEL_LIMIT;
+    // Hundreds of hairline slices blur into grey, so very large raffles show even colour bands.
+    const bands = n > 240;
+    if (bands) {
+      for (let i = 0; i < 48; i++) {
+        g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, i * TAU / 48, (i + 1) * TAU / 48); g.closePath();
+        g.fillStyle = colors[i % colors.length]; g.fill();
+      }
+    }
+    for (let i = 0; i < (bands ? 0 : n); i++) {
+      const a0 = this.starts[i] / this.total * TAU;
+      const a1 = (this.starts[i] + this.list[i].tickets) / this.total * TAU;
+      // Avoid the first and last slices sharing a colour.
+      let c = i % colors.length;
+      if (i === n - 1 && c === 0 && n > 1) c = 2;
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a0, n === 1 ? TAU : a1); g.closePath();
+      g.fillStyle = colors[c]; g.fill();
+      if (!many && n > 1) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, s / 600); g.stroke(); }
+    }
+    if (!many) {
+      g.textAlign = 'right'; g.textBaseline = 'middle';
+      for (let i = 0; i < n; i++) {
+        const span = this.list[i].tickets / this.total * TAU;
+        const mid = this.starts[i] / this.total * TAU + span / 2;
+        const size = Math.min(s / 24, span * r * 0.62);
+        if (size < 6) continue;
+        g.save();
+        g.rotate(mid);
+        g.font = '700 ' + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const room = r * 0.66;
+        let label = this.list[i].name;
+        if (g.measureText(label).width > room) {
+          while (label.length > 1 && g.measureText(label + '…').width > room) label = label.slice(0, -1);
+          label += '…';
+        }
+        g.lineWidth = size / 4; g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(0,0,0,.55)'; g.fillStyle = '#fff';
+        g.strokeText(label, r * 0.93, 0);
+        g.fillText(label, r * 0.93, 0);
+        g.restore();
+      }
+    } else {
+      // Decorative studs stand in for labels on very large raffles.
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 48; i++) {
+        g.beginPath(); g.arc(Math.cos(i * TAU / 48) * r * .93, Math.sin(i * TAU / 48) * r * .93, s / 160, 0, TAU); g.fill();
+      }
+    }
+    g.restore();
+    this.paint();
+  },
+
+  paint() {
+    if (!this.size) return;
+    const g = this.canvas.getContext('2d'), r = this.size / 2;
+    g.clearRect(0, 0, this.size, this.size);
+    g.save(); g.translate(r, r); g.rotate(this.rotation); g.drawImage(this.face, -r, -r); g.restore();
+  },
+
+  /* Entry currently under the pointer (top of the wheel). */
+  indexAtPointer() {
+    if (!this.list.length) return -1;
+    const a = (((-Math.PI / 2 - this.rotation) % TAU) + TAU) % TAU;
+    const ticket = a / TAU * this.total;
+    let lo = 0, hi = this.starts.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.starts[m] <= ticket) lo = m; else hi = m - 1; }
+    return lo;
+  },
+
+  /* The winner is already chosen; this only animates the wheel onto it. */
+  spinTo(index, seconds, onTick, onDone) {
+    const e = this.list[index];
+    const spot = 0.15 + secureRandomInt(7000) / 10000; // stays clear of the slice edges
+    const angle = (this.starts[index] + e.tickets * spot) / this.total * TAU;
+    const from = this.rotation % TAU;
+    const want = -Math.PI / 2 - angle;
+    const delta = (((want - from) % TAU) + TAU) % TAU;
+    const to = from + delta + TAU * Math.round(seconds * 0.9 + 2);
+    const ms = seconds * 1000;
+    const t0 = performance.now();
+    let last = -1, done = false, raf = 0;
+    this.spinning = true;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf); clearTimeout(guard);
+      this.rotation = to % TAU; this.paint();
+      this.spinning = false;
+      onTick(index, false);
+      onDone();
+    };
+    const frame = now => {
+      const t = Math.min(1, Math.max(0, (now - t0) / ms));
+      // short wind-up, long slow-down
+      const eased = t < 0.08 ? 0.5 * (t / 0.08) * (t / 0.08) * 0.0898 : 0.0449 + (1 - 0.0449) * (1 - Math.pow(1 - (t - 0.08) / 0.92, 3.6));
+      this.rotation = from + (to - from) * eased;
+      this.paint();
+      const i = this.indexAtPointer();
+      if (i !== last) { last = i; onTick(i, true); }
+      if (t < 1) raf = requestAnimationFrame(frame); else finish();
+    };
+    // Finishes even if the screen turns off or the tab is hidden mid-spin.
+    const guard = setTimeout(finish, ms + 600);
+    raf = requestAnimationFrame(frame);
+  }
+};
+
+const Sound = {
+  ctx: null, lastTick: 0,
+  /* Phones only allow audio after a touch, so this is called from the spin button. */
+  unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx) this.ctx = new AC();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, start, dur, type, vol) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + start;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.ctx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  tick() {
+    const now = performance.now();
+    if (now - this.lastTick < 45) return;
+    this.lastTick = now;
+    this.tone(1100, 0, 0.04, 'square', 0.08);
+  },
+  fanfare() {
+    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.13, 0.35, 'triangle', 0.2));
+    [523, 659, 784, 1047].forEach(f => this.tone(f, 0.62, 0.9, 'triangle', 0.11));
+  }
+};
+
+const Confetti = {
+  raf: 0,
+  start(canvas) {
+    this.stop();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const w = canvas.width = window.innerWidth, h = canvas.height = window.innerHeight;
+    const g = canvas.getContext('2d');
+    const css = getComputedStyle(document.documentElement);
+    const colors = PALETTE_KEYS.map(k => css.getPropertyValue(k).trim());
+    const bits = Array.from({ length: Math.min(220, Math.round(w / 5) + 60) }, (_, i) => ({
+      x: Math.random() * w, y: -Math.random() * h, vx: Math.random() * 2 - 1, vy: 2 + Math.random() * 3.5,
+      s: 5 + Math.random() * 8, a: Math.random() * TAU, va: Math.random() * .3 - .15, c: colors[i % colors.length]
+    }));
+    const t0 = performance.now();
+    const frame = now => {
+      g.clearRect(0, 0, w, h);
+      const age = now - t0;
+      for (const b of bits) {
+        b.x += b.vx; b.y += b.vy; b.a += b.va;
+        if (b.y > h + 20 && age < 4500) b.y = -20;
+        g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c;
+        g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2 * Math.abs(Math.cos(b.a * 2)) + 2);
+        g.restore();
+      }
+      if (age < 8000) this.raf = requestAnimationFrame(frame); else g.clearRect(0, 0, w, h);
+    };
+    this.raf = requestAnimationFrame(frame);
+  },
+  stop() { cancelAnimationFrame(this.raf); }
+};
+
+/* Screens and user actions. */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTime = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const num = n => n.toLocaleString();
+
+let listLimit = 200;
+let editingPrize = '';
+let prizeImgData = '';
+let currentWinnerId = '';
+let toastTimer = 0;
+let wakeLock = null;
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+function logEvent(text) { S.log.push({ at: Date.now(), text }); if (S.log.length > 200) S.log.shift(); }
+
+/* ---------- in-app dialog (native prompts are unreliable in installed phone apps) ---------- */
+let modalResolve = null;
+function ask({ title, text = '', fields = [], ok = 'OK', danger = false }) {
+  $('modalTitle').textContent = title;
+  $('modalText').textContent = text;
+  $('modalFields').innerHTML = fields.map(f =>
+    `<label class="field">${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value == null ? '' : f.value)}" maxlength="${f.max || 160}"></label>`).join('');
+  $('modalOk').textContent = ok;
+  $('modalOk').className = 'btn ' + (danger ? 'danger' : 'primary');
+  $('modal').hidden = false;
+  const first = $('modalFields').querySelector('input');
+  (first || $('modalCancel')).focus();
+  if (modalResolve) modalResolve(null);
+  return new Promise(res => { modalResolve = res; });
+}
+function closeModal(result) {
+  $('modal').hidden = true;
+  const res = modalResolve; modalResolve = null;
+  if (res) res(result);
+}
+
+/* ---------- views ---------- */
+function showView(name) {
+  if (Wheel.spinning) return;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'draw') sizeWheel();
+}
+
+function sizeWheel() {
+  const box = $('wheelBox');
+  const size = Math.floor(Math.min(box.clientWidth, box.clientHeight) - 30);
+  if (size < 80) return;
+  const s = Math.min(size, 900);
+  $('wheelWrap').style.width = $('wheelWrap').style.height = s + 'px';
+  Wheel.resize(s);
+}
+
+/* ---------- prizes helpers ---------- */
+const awarded = prizeId => S.winners.filter(w => w.prizeId === prizeId && w.status === 'won').length;
+const remaining = p => Math.max(0, p.qty - awarded(p.id));
+function currentPrize() {
+  let p = S.prizes.find(x => x.id === S.prizeId);
+  if (!p || !remaining(p)) p = S.prizes.find(x => remaining(x) > 0) || null;
+  S.prizeId = p ? p.id : '';
+  return p;
+}
+
+/* ---------- render ---------- */
+function renderAll() {
+  const st = S.settings;
+  document.documentElement.dataset.theme = st.theme;
+  const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name="theme-color"]').content = themeColor;
+  $('brandTitle').textContent = st.title;
+  document.title = st.title;
+  $('brandLogo').hidden = !st.logo; $('brandMark').hidden = !!st.logo;
+  if (st.logo) $('brandLogo').src = st.logo;
+  $('soundBtn').textContent = 'Sound: ' + (st.sound ? 'On' : 'Off');
+  $('soundBtn').setAttribute('aria-pressed', st.sound);
+  renderDraw(); renderEntries(); renderPrizes(); renderWinners(); renderSettings();
+}
+
+function renderDraw() {
+  const pool = eligibleEntries();
+  const prize = currentPrize();
+  const allGiven = S.prizes.length > 0 && !prize;
+  $('prizeSelect').innerHTML = S.prizes.length
+    ? (prize ? '' : '<option value="">All prizes awarded</option>') +
+      S.prizes.map(p => `<option value="${p.id}" ${remaining(p) ? '' : 'disabled'} ${prize && p.id === prize.id ? 'selected' : ''}>${esc(p.name)} (${remaining(p)} left)</option>`).join('')
+    : '<option value="">No prize list</option>';
+  $('prizeName').textContent = prize ? prize.name : (allGiven ? 'All prizes awarded' : 'Open draw');
+  $('prizeLeft').textContent = prize ? `${remaining(prize)} of ${prize.qty} still to draw` : (allGiven ? 'Add more under Prizes.' : 'Add prizes to draw them in order.');
+  $('prizePhoto').hidden = !(prize && prize.img);
+  if (prize && prize.img) $('prizePhoto').src = prize.img;
+  $('statEntries').textContent = num(pool.length);
+  $('statTickets').textContent = num(ticketTotal(pool));
+
+  if (!Wheel.spinning) {
+    Wheel.setEntries(pool);
+    $('readout').textContent = !S.entries.length ? 'Add entries to begin'
+      : !pool.length ? 'Everyone has been drawn'
+      : allGiven ? 'All prizes awarded' : 'Tap SPIN to draw';
+    $('spinBtn').disabled = !pool.length || allGiven;
+  }
+  $('demoBtn').hidden = S.entries.length > 0;
+
+  const latest = S.winners.filter(w => w.status === 'won').slice(-8).reverse();
+  $('recentList').innerHTML = latest.length
+    ? latest.map(w => `<li><strong>${esc(w.name)}</strong><small>${esc(w.prize || 'Open draw')}</small></li>`).join('')
+    : '<li><small>No winners yet.</small></li>';
+}
+
+function duplicateKeys() {
+  const seen = new Set(), dup = new Set();
+  for (const e of S.entries) { const k = nameKey(e.name); if (seen.has(k)) dup.add(k); else seen.add(k); }
+  return dup;
+}
+
+function renderEntries() {
+  const q = $('search').value.trim().toLocaleLowerCase();
+  const dups = duplicateKeys();
+  const won = new Set(S.winners.map(w => w.entryId));
+  let list = S.entries;
+  if ($('dupOnly').checked) list = list.filter(e => dups.has(nameKey(e.name)));
+  if (q) list = list.filter(e => (e.name + ' ' + e.office).toLocaleLowerCase().includes(q));
+  const locked = !!S.lock;
+  $('entryList').innerHTML = list.slice(0, listLimit).map(e => `
+    <li class="${dups.has(nameKey(e.name)) ? 'dup' : ''} ${won.has(e.id) ? 'out' : ''}">
+      <div class="grow"><strong>${esc(e.name)}</strong>
+        <small>${esc([e.office, e.tickets > 1 ? e.tickets + ' tickets' : '', won.has(e.id) ? 'already drawn' : '', dups.has(nameKey(e.name)) ? 'possible duplicate' : ''].filter(Boolean).join(' · '))}</small></div>
+      ${locked ? '' : `<button class="btn small" data-edit="${e.id}">Edit</button><button class="btn small danger" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button>`}
+    </li>`).join('') || `<li class="empty">${S.entries.length ? 'No match.' : 'No entries yet.'}</li>`;
+  $('moreBtn').hidden = list.length <= listLimit;
+  $('moreBtn').textContent = `Show more (${num(list.length - listLimit)} hidden)`;
+  $('entryCount').textContent = num(S.entries.length);
+  const extra = S.entries.length - new Set(S.entries.map(e => nameKey(e.name))).size;
+  $('dupCount').hidden = !extra; $('dupCount').textContent = `${extra} extra`;
+
+  $('lockBtn').textContent = locked ? 'Unlock entry list' : 'Lock entry list';
+  $('lockBtn').disabled = !S.entries.length;
+  ['addName', 'addOffice', 'addTickets', 'pasteBox', 'pasteBtn', 'csvInput', 'clearBtn', 'dedupeBtn'].forEach(id => { $(id).disabled = locked; });
+  $('addForm').querySelector('button').disabled = locked;
+  $('lockBanner').hidden = !locked;
+  if (locked) $('lockBanner').textContent = `List locked ${fmtTime(S.lock.at)}: ${num(S.lock.count)} entries, ${num(S.lock.tickets)} tickets. Fingerprint ${S.lock.fingerprint}`;
+}
+
+function renderPrizes() {
+  $('prizeList').innerHTML = S.prizes.map((p, i) => `
+    <li>
+      ${p.img ? `<img class="thumb" src="${p.img}" alt="">` : ''}
+      <div class="grow"><strong>${i + 1}. ${esc(p.name)}</strong><small>${awarded(p.id)} of ${p.qty} awarded</small></div>
+      <button class="btn small" data-up="${p.id}" ${i ? '' : 'disabled'} aria-label="Move up">▲</button>
+      <button class="btn small" data-down="${p.id}" ${i < S.prizes.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button>
+      <button class="btn small" data-editp="${p.id}">Edit</button>
+      <button class="btn small danger" data-delp="${p.id}" aria-label="Remove">✕</button>
+    </li>`).join('') || '<li class="empty">No prizes yet. The wheel will run as an open draw.</li>';
+}
+
+function renderWinners() {
+  $('winnersHeading').textContent = S.settings.title + ' · Winners';
+  $('winnerRows').innerHTML = S.winners.map((w, i) => `
+    <tr class="${w.status === 'absent' ? 'absent' : ''}">
+      <td>${i + 1}</td><td><strong>${esc(w.name)}</strong></td><td>${esc(w.office)}</td><td>${esc(w.prize || 'Open draw')}</td>
+      <td>${fmtTime(w.at)}</td><td>${w.status === 'absent' ? 'Absent' + (w.reason ? ': ' + esc(w.reason) : '') : 'Won'}</td>
+      <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button>` : ''}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="muted">No winners yet.</td></tr>';
+  const prints = [...new Set(S.winners.map(w => w.fingerprint).filter(Boolean))];
+  $('auditBox').innerHTML =
+    (prints.length ? `<p>Entry list fingerprint at draw time: ${prints.map(esc).join(', ')}</p>` : '') +
+    (S.log.length ? '<p><strong>Activity</strong><br>' + S.log.slice(-30).map(l => `${fmtTime(l.at)}: ${esc(l.text)}`).join('<br>') + '</p>' : '');
+}
+
+function renderSettings() {
+  const st = S.settings;
+  if (document.activeElement !== $('setTitle')) $('setTitle').value = st.title;
+  $('logoRemove').hidden = !st.logo;
+  $('setRemove').checked = st.removeWinners;
+  $('setSound').checked = st.sound;
+  $('setVibrate').checked = st.vibrate;
+  $('setDuration').value = st.duration;
+  $('durOut').textContent = st.duration + ' seconds';
+  document.querySelectorAll('[data-theme-pick]').forEach(b => b.classList.toggle('on', b.dataset.themePick === st.theme));
+}
+
+function commit(msg) { renderAll(); saveState(); if (msg) toast(msg); }
+
+/* ---------- spinning ---------- */
+function setBusy(busy) {
+  $('spinBtn').disabled = busy;
+  $('prizeSelect').disabled = busy;
+  $('presentBtn').disabled = busy;
+  $('soundBtn').disabled = busy;
+}
+
+function spin() {
+  if (Wheel.spinning || !$('reveal').hidden || !$('modal').hidden || $('spinBtn').disabled) return;
+  const pool = eligibleEntries();
+  if (!pool.length) return;
+  const prize = currentPrize();
+  if (S.prizes.length && !prize) return;
+  Wheel.setEntries(pool);
+  const index = pickIndex(pool);
+  const winner = pool[index];
+  // Recorded before the wheel moves, so closing the app cannot undo a draw.
+  const record = {
+    id: uid(), entryId: winner.id, name: winner.name, office: winner.office, tickets: winner.tickets,
+    prizeId: prize ? prize.id : '', prize: prize ? prize.name : '', at: Date.now(), status: 'won', reason: '',
+    pool: pool.length, fingerprint: S.lock ? S.lock.fingerprint : listFingerprint(S.entries)
+  };
+  S.winners.push(record);
+  saveState();
+  if (S.settings.sound) Sound.unlock();
+  setBusy(true);
+  const pointer = $('pointer');
+  Wheel.spinTo(index, S.settings.duration, (i, moving) => {
+    if (i < 0) return;
+    $('readout').textContent = Wheel.list[i].name;
+    if (!moving) return;
+    if (S.settings.sound) Sound.tick();
+    pointer.classList.remove('tick'); void pointer.offsetWidth; pointer.classList.add('tick');
+  }, () => {
+    setBusy(false);
+    $('spinBtn').disabled = true;
+    setTimeout(() => reveal(record, prize), 450);
+  });
+}
+
+function reveal(record, prize) {
+  currentWinnerId = record.id;
+  $('revealName').textContent = record.name;
+  $('revealOffice').textContent = record.office;
+  $('revealPrize').textContent = record.prize ? 'wins ' + record.prize : '';
+  $('revealPhoto').hidden = !(prize && prize.img);
+  if (prize && prize.img) $('revealPhoto').src = prize.img;
+  $('reveal').hidden = false;
+  $('revealOk').focus();
+  Confetti.start($('confetti'));
+  if (S.settings.sound) Sound.fanfare();
+  if (S.settings.vibrate && navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 300]);
+}
+
+function closeReveal() {
+  $('reveal').hidden = true;
+  Confetti.stop();
+  currentWinnerId = '';
+  renderAll();
+}
+
+async function markAbsent(id) {
+  const w = S.winners.find(x => x.id === id);
+  if (!w) return false;
+  const res = await ask({
+    title: 'Mark as absent?',
+    text: `${w.name} stays in the record as absent and will not be drawn again. ${w.prize ? 'The prize goes back to be drawn.' : ''}`,
+    fields: [{ name: 'reason', label: 'Reason', value: 'Not present when called' }],
+    ok: 'Mark absent', danger: true
+  });
+  if (!res) return false;
+  w.status = 'absent';
+  w.reason = cleanText(res.reason, 160);
+  if (w.prizeId) S.prizeId = w.prizeId;
+  logEvent(`${w.name} marked absent (${w.reason || 'no reason'}).`);
+  commit('Marked absent');
+  return true;
+}
+
+/* ---------- files ---------- */
+async function saveFile(name, content, type) {
+  const file = typeof File === 'function' ? new File([content], name, { type }) : null;
+  // Phones: the share sheet saves to Files or Drive; plain downloads are unreliable in installed apps.
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('Saved ' + name);
+}
+const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+
+function readText(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      // Excel's plain "CSV" is often not UTF-8, which would break ñ.
+      const bytes = new Uint8Array(r.result);
+      try { res(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
+      catch (e) { res(new TextDecoder('windows-1252').decode(bytes)); }
+    };
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+function readImage(file, max) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
+function addEntries(list) {
+  if (S.lock) return;
+  if (!list.length) { toast('No names found'); return; }
+  const room = 20000 - S.entries.length;
+  S.entries = S.entries.concat(list.slice(0, Math.max(0, room)));
+  const extra = S.entries.length - new Set(S.entries.map(e => nameKey(e.name))).size;
+  commit(`Added ${num(Math.min(list.length, room))} entries` + (extra ? `. ${extra} possible duplicates` : ''));
+}
+
+/* ---------- presentation ---------- */
+async function setPresent(on) {
+  if (on) showView('draw');
+  document.body.classList.toggle('present', on);
+  $('exitPresent').hidden = !on;
+  const el = document.documentElement;
+  // iPhones have no fullscreen for pages; the enlarged layout still applies there.
+  try {
+    if (on && el.requestFullscreen) await el.requestFullscreen();
+    else if (!on && document.fullscreenElement) await document.exitFullscreen();
+  } catch (e) { /* not allowed */ }
+  try {
+    if (on && navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* not allowed */ }
+  setTimeout(sizeWheel, 200);
+}
+
+function resetPrizeForm() {
+  editingPrize = ''; prizeImgData = '';
+  $('prizeForm').reset();
+  $('prizeImgPreview').hidden = true;
+  $('prizeFormTitle').textContent = 'Add a prize';
+  $('prizeSave').textContent = 'Add prize';
+  $('prizeCancel').hidden = true;
+}
+
+/* ---------- events ---------- */
+function bind() {
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  $('spinBtn').addEventListener('click', spin);
+  $('wheel').addEventListener('click', spin);
+  $('prizeSelect').addEventListener('change', e => { S.prizeId = e.target.value; commit(); });
+  $('soundBtn').addEventListener('click', () => { S.settings.sound = !S.settings.sound; commit(); });
+  $('presentBtn').addEventListener('click', () => setPresent(true));
+  $('exitPresent').addEventListener('click', () => setPresent(false));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('present')) setPresent(false); });
+  $('demoBtn').addEventListener('click', () => {
+    const names = ['Alma', 'Benjie', 'Carla', 'Dindo', 'Elena', 'Ferdie', 'Grace', 'Hector', 'Irene', 'Jomar', 'Kristel', 'Lito'];
+    addEntries(names.map(n => makeEntry('Sample ' + n, 'Demo', 1)));
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (!$('modal').hidden) closeModal(null);
+      else if (document.body.classList.contains('present')) setPresent(false);
+      return;
+    }
+    if ((e.code === 'Space' || e.key === 'PageDown') && !e.repeat) {
+      if (e.target.closest && e.target.closest('input, textarea, select, button')) return;
+      if ($('view-draw').classList.contains('active') && $('reveal').hidden) { e.preventDefault(); spin(); }
+    }
+  });
+
+  $('revealOk').addEventListener('click', closeReveal);
+  $('revealAbsent').addEventListener('click', async () => {
+    if (await markAbsent(currentWinnerId)) closeReveal();
+  });
+
+  $('modalForm').addEventListener('submit', e => { e.preventDefault(); closeModal(Object.fromEntries(new FormData(e.target))); });
+  $('modalCancel').addEventListener('click', () => closeModal(null));
+
+  /* entries */
+  $('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const entry = makeEntry($('addName').value, $('addOffice').value, $('addTickets').value);
+    if (!entry) return;
+    addEntries([entry]);
+    $('addName').value = ''; $('addTickets').value = 1; $('addName').focus();
+  });
+  $('pasteBtn').addEventListener('click', () => {
+    const list = parsePasted($('pasteBox').value);
+    addEntries(list);
+    if (list.length) $('pasteBox').value = '';
+  });
+  $('csvInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const text = await readText(f);
+    if (text.startsWith('PK')) { toast('That is an Excel file. Save it as CSV, or copy and paste the cells.'); return; }
+    addEntries(rowsToEntries(parseDelimited(text)));
+  });
+  let searchTimer = 0;
+  $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { listLimit = 200; renderEntries(); }, 150); });
+  $('dupOnly').addEventListener('change', renderEntries);
+  $('moreBtn').addEventListener('click', () => { listLimit += 500; renderEntries(); });
+  $('entryList').addEventListener('click', async ev => {
+    const btn = ev.target.closest('button');
+    if (!btn || S.lock) return;
+    const entry = S.entries.find(x => x.id === (btn.dataset.del || btn.dataset.edit));
+    if (!entry) return;
+    if (btn.dataset.del) {
+      S.entries = S.entries.filter(x => x !== entry);
+      commit('Removed ' + entry.name);
+      return;
+    }
+    const res = await ask({ title: 'Edit entry', ok: 'Save', fields: [
+      { name: 'name', label: 'Name', value: entry.name, max: 120 },
+      { name: 'office', label: 'Office', value: entry.office, max: 80 },
+      { name: 'tickets', label: 'Tickets', value: entry.tickets, type: 'number' }] });
+    if (!res || S.lock) return;
+    const next = makeEntry(res.name, res.office, res.tickets);
+    if (!next) return toast('Name cannot be empty');
+    Object.assign(entry, next, { id: entry.id });
+    commit('Saved');
+  });
+  $('lockBtn').addEventListener('click', async () => {
+    if (S.lock) {
+      const ok = await ask({ title: 'Unlock the entry list?', text: 'The unlock is written to the activity record.', ok: 'Unlock' });
+      if (!ok) return;
+      S.lock = null; logEvent('Entry list unlocked.');
+      commit('Unlocked');
+    } else {
+      S.lock = { at: Date.now(), fingerprint: listFingerprint(S.entries), count: S.entries.length, tickets: ticketTotal(S.entries) };
+      logEvent(`Entry list locked: ${S.lock.count} entries, ${S.lock.tickets} tickets, ${S.lock.fingerprint.slice(0, 12)}.`);
+      commit('Entry list locked');
+    }
+  });
+  $('dedupeBtn').addEventListener('click', async () => {
+    const seen = new Set();
+    const keep = S.entries.filter(e => { const k = nameKey(e.name) + '|' + nameKey(e.office); if (seen.has(k)) return false; seen.add(k); return true; });
+    const n = S.entries.length - keep.length;
+    if (!n) return toast('No entries with the same name and office');
+    const ok = await ask({ title: `Remove ${n} duplicates?`, text: 'Entries with the same name and office are removed, keeping the first. Same names in different offices are kept.', ok: 'Remove', danger: true });
+    if (!ok) return;
+    S.entries = keep;
+    commit(`Removed ${n} duplicates`);
+  });
+  $('exportEntriesBtn').addEventListener('click', () => {
+    saveFile(`entries_${stamp()}.csv`, toCsv([['Name', 'Office', 'Tickets'], ...S.entries.map(e => [e.name, e.office, e.tickets])]), 'text/csv');
+  });
+  $('clearBtn').addEventListener('click', async () => {
+    if (!S.entries.length) return;
+    const ok = await ask({ title: 'Clear all entries?', text: `This removes ${num(S.entries.length)} entries from this device. Winners already drawn are kept. Save a backup first if unsure.`, ok: 'Clear all', danger: true });
+    if (!ok) return;
+    S.entries = [];
+    logEvent('All entries cleared.');
+    commit('Entries cleared');
+  });
+
+  /* prizes */
+  $('prizeImg').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { prizeImgData = await readImage(f, 600); $('prizeImgPreview').src = prizeImgData; $('prizeImgPreview').hidden = false; }
+    catch (err) { toast('Could not read that picture'); }
+  });
+  $('prizeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = cleanText($('prizeTitle').value, 80);
+    if (!name) return;
+    const qty = clampInt($('prizeQty').value, 1, 500, 1);
+    const p = S.prizes.find(x => x.id === editingPrize);
+    if (p) { p.name = name; p.qty = qty; if (prizeImgData) p.img = prizeImgData; }
+    else S.prizes.push({ id: uid(), name, qty, img: prizeImgData });
+    resetPrizeForm();
+    commit('Prize saved');
+  });
+  $('prizeCancel').addEventListener('click', resetPrizeForm);
+  $('prizeList').addEventListener('click', async ev => {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const d = btn.dataset;
+    const i = S.prizes.findIndex(p => p.id === (d.up || d.down || d.editp || d.delp));
+    if (i < 0) return;
+    const p = S.prizes[i];
+    if (d.up || d.down) {
+      const j = i + (d.up ? -1 : 1);
+      [S.prizes[i], S.prizes[j]] = [S.prizes[j], S.prizes[i]];
+      S.prizeId = '';
+      return commit();
+    }
+    if (d.editp) {
+      editingPrize = p.id; prizeImgData = '';
+      $('prizeTitle').value = p.name; $('prizeQty').value = p.qty;
+      $('prizeImgPreview').hidden = !p.img; if (p.img) $('prizeImgPreview').src = p.img;
+      $('prizeFormTitle').textContent = 'Edit prize';
+      $('prizeSave').textContent = 'Save';
+      $('prizeCancel').hidden = false;
+      $('prizeTitle').focus();
+      return;
+    }
+    const ok = await ask({ title: `Remove "${p.name}"?`, text: 'Winners already drawn for it stay in the record.', ok: 'Remove', danger: true });
+    if (!ok) return;
+    S.prizes = S.prizes.filter(x => x.id !== p.id);
+    if (editingPrize === p.id) resetPrizeForm();
+    commit('Prize removed');
+  });
+
+  /* winners */
+  $('winnerRows').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-absent]');
+    if (b) markAbsent(b.dataset.absent);
+  });
+  $('printBtn').addEventListener('click', () => window.print());
+  $('exportWinnersBtn').addEventListener('click', () => {
+    saveFile(`winners_${stamp()}.csv`, toCsv([['No', 'Winner', 'Office', 'Prize', 'Drawn', 'Status', 'Reason', 'Entries in draw', 'List fingerprint'],
+      ...S.winners.map((w, i) => [i + 1, w.name, w.office, w.prize || 'Open draw', fmtTime(w.at), w.status === 'absent' ? 'Absent' : 'Won', w.reason, w.pool, w.fingerprint])]), 'text/csv');
+  });
+  $('newRaffleBtn').addEventListener('click', async () => {
+    const res = await ask({ title: 'Start a new raffle?', text: 'This clears the winners, the activity record and the lock. Entries and prizes stay. Export the winners first. Type NEW to confirm.',
+      fields: [{ name: 'word', label: 'Type NEW', max: 3 }], ok: 'Start new', danger: true });
+    if (!res) return;
+    if (res.word.trim().toUpperCase() !== 'NEW') return toast('Nothing changed');
+    S.winners = []; S.log = []; S.lock = null; S.prizeId = '';
+    commit('New raffle started');
+  });
+
+  /* settings */
+  $('setTitle').addEventListener('input', e => { S.settings.title = cleanText(e.target.value, 60) || 'Raffle'; commit(); });
+  $('logoInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { S.settings.logo = await readImage(f, 256); commit('Logo updated'); }
+    catch (err) { toast('Could not read that picture'); }
+  });
+  $('logoRemove').addEventListener('click', () => { S.settings.logo = ''; commit(); });
+  $('themes').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme-pick]');
+    if (b) { S.settings.theme = b.dataset.themePick; commit(); }
+  });
+  $('setRemove').addEventListener('change', e => {
+    S.settings.removeWinners = e.target.checked;
+    logEvent(e.target.checked ? 'Rule: a winner cannot win again.' : 'Rule: winners may win again.');
+    commit();
+  });
+  $('setSound').addEventListener('change', e => { S.settings.sound = e.target.checked; commit(); });
+  $('setVibrate').addEventListener('change', e => { S.settings.vibrate = e.target.checked; commit(); });
+  $('setDuration').addEventListener('input', e => { S.settings.duration = clampInt(e.target.value, 3, 20, 8); commit(); });
+  $('backupBtn').addEventListener('click', () => saveFile(`raffle-backup_${stamp()}.json`, JSON.stringify(S), 'application/json'));
+  $('restoreInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    let data;
+    try { data = JSON.parse(await readText(f)); if (!Array.isArray(data.entries)) throw new Error('shape'); }
+    catch (err) { return toast('That is not a raffle backup file'); }
+    const ok = await ask({ title: 'Restore this backup?', text: 'It replaces the entries, prizes, winners and settings on this device.', ok: 'Restore', danger: true });
+    if (!ok) return;
+    S = sanitizeState(data);
+    commit('Backup restored');
+  });
+
+  if (window.ResizeObserver) new ResizeObserver(() => sizeWheel()).observe($('wheelBox'));
+  window.addEventListener('resize', sizeWheel);
+  document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden && document.body.classList.contains('present') && navigator.wakeLock) {
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ }
+    }
+  });
+}
+
+/* Offline install for phones, only available when served over HTTPS (or localhost). */
+function setupOffline() {
+  const served = location.protocol === 'https:' || location.hostname === 'localhost';
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (served && 'serviceWorker' in navigator && document.querySelector('link[rel="manifest"]')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (!standalone) $('installNote').textContent = 'To install: on iPhone or iPad tap Share, then Add to Home Screen. On Android open the browser menu, then Install app or Add to Home screen. It then works without internet.';
+  }
+  // Ask the browser not to evict saved data when space runs low.
+  if (served && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+
+(async function start() {
+  Wheel.init($('wheel'));
+  bind();
+  await loadState();
+  renderAll();
+  sizeWheel();
+  setupOffline();
+})();
+</script>
+</body>
+</html>
