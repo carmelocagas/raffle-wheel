@@ -1,6 +1,6 @@
 'use strict';
-const CACHE = 'raffle-wheel-65a26496dd3b';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'raffle-wheel-5f761c7cf1ae';
+const FILES = ['./', 'index.html', 'register.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
