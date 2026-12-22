@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'raffle-wheel-07866fda5da0';
+const CACHE = 'raffle-wheel-d0adeb58bc2c';
 const FILES = ['./', 'index.html', 'register.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

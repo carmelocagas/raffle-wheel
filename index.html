@@ -133,7 +133,7 @@ code { background: var(--surface2); padding: 1px 6px; border-radius: 5px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .wheel-box { flex: 1; min-height: 200px; width: 100%; display: flex; align-items: center; justify-content: center; }
 .wheel-wrap { position: relative; width: 300px; height: 300px; }
-#wheel { width: 100%; height: 100%; display: block; border-radius: 50%; touch-action: manipulation; cursor: pointer;
+#wheel { width: 100%; height: 100%; display: block; border-radius: 50%; touch-action: manipulation;
   box-shadow: 0 0 0 6px var(--accent), 0 0 0 11px var(--surface), 0 0 60px -6px var(--accent); }
 .pointer { position: absolute; top: -12px; left: 50%; width: 36px; height: 46px; margin-left: -18px; z-index: 2;
   background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 20%;
@@ -188,6 +188,15 @@ tr.absent td { opacity: .55; }
   background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 99px; font-weight: 600; opacity: 0; pointer-events: none;
   transition: .25s; max-width: 92vw; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+#modalFields { display: flex; flex-direction: column; gap: 8px; }
+.preview { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: .88rem; background: var(--surface2); border-radius: 10px; padding: 10px 12px; }
+.toast.has-action { pointer-events: auto; display: flex; gap: 14px; align-items: center; }
+.toast button { font: inherit; font-weight: 800; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; min-height: 34px; }
+.overlay.stale { z-index: 40; }
+.update-bar { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 25; display: flex; gap: 12px; align-items: center;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 12px; white-space: nowrap; }
+.backup-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--accent); border-radius: 12px; padding: 8px 12px; }
 
 /* Presentation */
 body.present .topbar { justify-content: center; border: 0; }
@@ -285,7 +294,7 @@ body.present #groupPick > .eyebrow { display: none; }
   body.print-qr .reveal-card { border: 0; animation: none; }
   :root, [data-theme] { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --line: #999; --accent: #000; }
   body { background: #fff; overflow: visible; display: block; height: auto; }
-  .topbar, .noprint, .view, #toast, .overlay { display: none !important; }
+  .topbar, .noprint, .view, #toast, #updateBar, .overlay { display: none !important; }
   #view-winners { display: block !important; position: static; overflow: visible; padding: 0; }
   main { margin: 0; }
   .card { border: 0; }
@@ -500,6 +509,7 @@ body.present #groupPick > .eyebrow { display: none; }
           <button id="newRaffleBtn" class="btn danger">Start a new raffle</button>
         </div>
       </div>
+      <div id="backupNote" class="backup-note noprint" hidden><span id="backupNoteText"></span><button id="backupNoteBtn" class="btn small gold">Save backup</button></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>#</th><th>Winner</th><th>Office</th><th>Prize</th><th>Drawn</th><th>Status</th><th class="noprint"></th></tr></thead>
@@ -562,6 +572,7 @@ body.present #groupPick > .eyebrow { display: none; }
     <div class="row center">
       <button id="revealOk" class="btn gold">Confirm</button>
       <button id="revealAbsent" class="btn ghost">Absent, redraw</button>
+      <button id="revealCancel" class="btn ghost">Cancel draw</button>
     </div>
   </div>
 </div>
@@ -571,6 +582,7 @@ body.present #groupPick > .eyebrow { display: none; }
     <h2 id="modalTitle"></h2>
     <p id="modalText" class="muted"></p>
     <div id="modalFields"></div>
+    <p id="modalPreview" class="preview" hidden></p>
     <div class="row end">
       <button type="button" class="btn ghost" id="modalCancel">Cancel</button>
       <button class="btn primary" id="modalOk">OK</button>
@@ -588,6 +600,14 @@ body.present #groupPick > .eyebrow { display: none; }
 </div>
 
 <div id="toast" class="toast" role="status"></div>
+<div id="updateBar" class="update-bar" hidden><span>A new version is ready.</span><button id="updateBtn" class="btn small gold">Reload</button></div>
+<div id="staleOverlay" class="overlay stale" hidden role="alertdialog" aria-modal="true" aria-labelledby="staleTitle">
+  <div class="modal-card">
+    <h2 id="staleTitle">Changed in another window</h2>
+    <p class="muted">The raffle is open twice and the other window saved a change. Close one of them, or reload this one to continue with the latest.</p>
+    <div class="row end"><button id="staleReload" class="btn primary">Reload</button></div>
+  </div>
+</div>
 <button id="exitPresent" class="btn ghost" hidden>Exit presentation</button>
 
 <script>//---------------------------------------------------------------------
@@ -13011,10 +13031,11 @@ function freshState() {
     lock: null,    // {at, fingerprint, count, tickets}
     log: [],       // {at, text}
     prizeId: '',
+    backupAt: 0,
     groups: [newGroup('Main draw', 'main')],
     groupId: 'main',
     fields: [{ id: 'office', label: 'Office', type: 'text', required: false, show: true, options: [] }],
-    reg: { url: '', key: '', code: '', open: false, eventId: '', since: 1, seen: [] }
+    reg: { url: '', key: '', code: '', open: false, pending: false, eventId: '', since: 1, seen: [] }
   };
 }
 
@@ -13053,28 +13074,57 @@ async function loadState() {
     const raw = localStorage.getItem(DB_NAME);
     if (raw) { const local = JSON.parse(raw); if (!data || (local.savedAt || 0) > (data.savedAt || 0)) data = local; }
   } catch (e) { /* storage unavailable */ }
-  if (data) S = sanitizeState(data);
+  if (data) { rev = Number(data.rev) || 0; S = sanitizeState(data); }
 }
 let saveWarned = false;
+/* Every save raises the revision. A window holding an older one must not write over newer data. */
+let rev = 0, stale = false;
+function markStale() {
+  if (stale) return;
+  stale = true;
+  if (typeof onStale === 'function') onStale();
+}
+function localRev() {
+  try { const raw = localStorage.getItem(DB_NAME); return raw ? JSON.parse(raw).rev || 0 : 0; } catch (e) { return 0; }
+}
+/* Resolves false when nothing was written because another window has newer data. */
 async function saveState() {
+  if (stale) return false;
   S.savedAt = Date.now();
   const snapshot = JSON.parse(JSON.stringify(S));
   try {
     const db = await openDb();
-    await new Promise((resolve, reject) => {
+    const written = await new Promise((resolve, reject) => {
+      let ok = true;
       const tx = db.transaction('kv', 'readwrite');
-      tx.objectStore('kv').put(snapshot, 'state');
-      tx.oncomplete = resolve;
+      const store = tx.objectStore('kv');
+      const get = store.get('state');
+      get.onsuccess = () => {
+        if (((get.result && get.result.rev) || 0) > rev || localRev() > rev) { ok = false; return; }
+        snapshot.rev = ++rev;
+        store.put(snapshot, 'state');
+      };
+      tx.oncomplete = () => resolve(ok);
       tx.onerror = tx.onabort = () => reject(tx.error);
     });
-    try { localStorage.removeItem(DB_NAME); } catch (e) { /* ignore */ }
+    if (!written) { markStale(); return false; }
+    try { localStorage.removeItem(DB_NAME); localStorage.setItem(DB_NAME + '-rev', String(snapshot.rev)); } catch (e) { /* ignore */ }
+    return true;
   } catch (e) {
-    try { localStorage.setItem(DB_NAME, JSON.stringify(snapshot)); }
-    catch (err) {
+    if (localRev() > rev) { markStale(); return false; }
+    try {
+      snapshot.rev = ++rev;
+      localStorage.setItem(DB_NAME, JSON.stringify(snapshot));
+      localStorage.setItem(DB_NAME + '-rev', String(snapshot.rev));
+      return true;
+    } catch (err) {
       if (!saveWarned) { saveWarned = true; alert('This browser is not saving data. Use Settings > Save backup, and avoid private browsing.'); }
+      return true; // nothing is stored at all, so there is nothing to protect
     }
   }
 }
+/* Another window of the raffle tells us as soon as it saves. */
+window.addEventListener('storage', e => { if (e.key === DB_NAME + '-rev' && Number(e.newValue) > rev) markStale(); });
 
 /* Extra details are [label, value] pairs. */
 function cleanInfo(v) {
@@ -13094,7 +13144,7 @@ function sanitizeFields(list) {
 function sanitizeState(d) {
   const base = freshState();
   if (!d || typeof d !== 'object' || !Array.isArray(d.entries)) return base;
-  const image = v => (typeof v === 'string' && v.startsWith('data:image/')) ? v : '';
+  const image = v => (typeof v === 'string' && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)) ? v : '';
   const id = v => /^[a-z0-9]{1,40}$/i.test(v) ? String(v) : uid();
   const st = d.settings || {};
   base.settings = {
@@ -13119,15 +13169,16 @@ function sanitizeState(d) {
     id: id(w.id), entryId: id(w.entryId), name: cleanText(w.name, 120), office: cleanText(w.office, 80), tickets: clampInt(w.tickets, 1, 1000, 1),
     groupId: w.groupId ? id(w.groupId) : base.groups[0].id, group: cleanText(w.group, 40),
     prizeId: w.prizeId ? id(w.prizeId) : '', prize: cleanText(w.prize, 80), at: Number(w.at) || Date.now(),
-    info: cleanInfo(w.info), status: ['absent', 'restored'].includes(w.status) ? w.status : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
+    info: cleanInfo(w.info), status: ['absent', 'restored', 'cancelled'].includes(w.status) ? w.status : 'won', reason: cleanText(w.reason, 160), pool: clampInt(w.pool, 0, 1e9, 0), fingerprint: cleanText(w.fingerprint, 64)
   }));
   base.lock = d.lock ? { at: Number(d.lock.at) || Date.now(), fingerprint: cleanText(d.lock.fingerprint, 64), count: clampInt(d.lock.count, 0, 1e9, 0), tickets: clampInt(d.lock.tickets, 0, 1e9, 0) } : null;
   base.log = (d.log || []).map(l => ({ at: Number(l.at) || Date.now(), text: cleanText(l.text, 200) })).slice(-200);
   base.prizeId = d.prizeId ? id(d.prizeId) : '';
+  base.backupAt = Number(d.backupAt) || 0;
   if (Array.isArray(d.fields)) base.fields = sanitizeFields(d.fields);
   const rg = d.reg || {};
   base.reg = {
-    url: cleanText(rg.url, 300), key: cleanText(rg.key, 60).replace(/[^a-z0-9]/gi, ''), code: cleanText(rg.code, 20), open: !!rg.open,
+    url: cleanText(rg.url, 300), key: cleanText(rg.key, 60).replace(/[^a-z0-9]/gi, ''), code: cleanText(rg.code, 20), open: !!rg.open, pending: !!rg.pending,
     eventId: cleanText(rg.eventId, 40).replace(/[^a-z0-9]/gi, ''), since: clampInt(rg.since, 1, 1e9, 1),
     seen: (Array.isArray(rg.seen) ? rg.seen : []).map(x => cleanText(x, 40)).slice(-20000)
   };
@@ -13149,20 +13200,24 @@ function secureRandomInt(n) {
 /* Records from before draw groups, or from a deleted group, count as the first group. */
 const groupById = gid => S.groups.find(g => g.id === gid) || S.groups[0];
 const currentGroup = () => groupById(S.groupId);
-function excludedIds(group) {
-  const out = new Set();
+/* A person, however many times they have been typed in. */
+const personKey = x => nameKey(x.name) + '|' + nameKey(x.office);
+/* Returns a test: has this entry already been drawn, as far as this group is concerned? */
+function excluder(group) {
+  const ids = new Set(), people = new Set();
+  const add = w => { ids.add(w.entryId); people.add(personKey(w)); };
   for (const w of S.winners) {
-    if (w.status === 'restored') continue; // declared present and returned to the draw
+    if (w.status === 'restored' || w.status === 'cancelled') continue;
     const here = groupById(w.groupId).id === group.id;
     // Absent: out of that draw group only. Otherwise the group's own rule decides.
-    if (w.status === 'absent') { if (here) out.add(w.entryId); continue; }
-    if (group.rule === 'any' || (group.rule === 'some' && group.from.includes(w.groupId)) || (group.once && here)) out.add(w.entryId);
+    if (w.status === 'absent') { if (here) add(w); continue; }
+    if (group.rule === 'any' || (group.rule === 'some' && group.from.includes(w.groupId)) || (group.once && here)) add(w);
   }
-  return out;
+  return e => ids.has(e.id) || people.has(personKey(e));
 }
 function eligibleEntries(group = currentGroup()) {
-  const out = excludedIds(group);
-  return S.entries.filter(e => !out.has(e.id));
+  const out = excluder(group);
+  return S.entries.filter(e => !out(e));
 }
 function ticketTotal(list) { let t = 0; for (const e of list) t += e.tickets; return t; }
 function pickIndex(list) {
@@ -13219,10 +13274,8 @@ function makeEntry(name, office, tickets, info) {
 }
 
 /* Pasted text: tab columns (from Excel) or "Name | Office | Tickets". Commas belong to the name. */
-function parsePasted(text) {
-  const rows = String(text).split(/\r?\n/).filter(l => l.trim()).map(l => l.split(l.includes('\t') ? '\t' : '|'));
-  return rowsToEntries(rows);
-}
+const pastedRows = text => String(text).split(/\r?\n/).filter(l => l.trim()).map(l => l.split(l.includes('\t') ? '\t' : '|'));
+const parsePasted = text => rowsToEntries(pastedRows(text));
 
 function parseDelimited(text) {
   text = String(text).replace(/^﻿/, '');
@@ -13244,26 +13297,36 @@ function parseDelimited(text) {
   return rows.filter(r => r.some(c => c.trim()));
 }
 
-/* Recognises a header row; otherwise columns are Name, Office, Tickets. */
-function rowsToEntries(rows) {
-  if (!rows.length) return [];
-  const head = rows[0].map(c => c.toLowerCase().replace(/[^a-z]/g, ''));
-  const find = (...names) => head.findIndex(h => names.includes(h));
+/* Works out which column holds what. -1 means there is none. */
+function detectColumns(rows) {
+  const head = (rows[0] || []).map(c => String(c).toLowerCase().replace(/[^a-z#]/g, ''));
+  const find = test => head.findIndex(test);
+  const oneOf = (...names) => find(h => names.includes(h));
+  let name = oneOf('name', 'fullname', 'completename', 'employeename', 'employee', 'participant', 'entry');
+  if (name < 0) name = find(h => /name/.test(h) && !/first|last|middle|sur|family|given|office|user|nick|prize|event/.test(h));
   const col = {
-    name: find('name', 'fullname', 'employeename', 'employee', 'participant', 'entry'),
-    last: find('lastname', 'surname', 'familyname'),
-    first: find('firstname', 'givenname'),
-    office: find('office', 'department', 'officedepartment', 'unit', 'division'),
-    tickets: find('tickets', 'ticket', 'entries', 'chances', 'noofentries')
+    name,
+    last: oneOf('lastname', 'surname', 'familyname'),
+    first: oneOf('firstname', 'givenname'),
+    middle: oneOf('middlename', 'middleinitial', 'mi'),
+    office: find(h => /^(office|department|officedepartment|departmentoffice|unit|division|officename|nameofoffice)$/.test(h) || /office|department/.test(h)),
+    tickets: oneOf('tickets', 'ticket', 'entries', 'chances', 'noofentries', 'nooftickets')
   };
-  const hasHeader = col.name >= 0 || (col.last >= 0 && col.first >= 0);
-  if (!hasHeader) return rows.map(r => makeEntry(r[0], r[1], r[2])).filter(Boolean);
-  // Any other column with a heading is kept as an extra detail.
-  const used = Object.values(col).filter(i => i >= 0);
-  return rows.slice(1).map(r => {
+  col.header = col.name >= 0 || (col.last >= 0 && col.first >= 0);
+  if (!col.header) Object.assign(col, { name: 0, last: -1, first: -1, middle: -1, office: 1, tickets: 2 });
+  // A leading "No." column of running numbers is not a name.
+  if (!col.header && rows.length > 1 && rows.every(r => /^\s*\d+\.?\s*$/.test(r[0] || ''))) Object.assign(col, { name: 1, office: 2, tickets: 3 });
+  return col;
+}
+function rowsToEntries(rows, col = detectColumns(rows)) {
+  if (!rows.length) return [];
+  const used = [col.name, col.last, col.first, col.middle, col.office, col.tickets];
+  const serial = h => /^(|#|no\.?|num|number|seq|itemno\.?)$/i.test(String(h).trim());
+  return rows.slice(col.header ? 1 : 0).map(r => {
     let name = col.name >= 0 ? r[col.name] : '';
-    if (!name && col.last >= 0) name = [r[col.last], r[col.first]].map(x => (x || '').trim()).filter(Boolean).join(', ');
-    const info = rows[0].map((h, i) => used.includes(i) ? null : [h, r[i]]).filter(Boolean);
+    if (!name && col.last >= 0) name = [r[col.last], [r[col.first], r[col.middle]].map(x => (x || '').trim()).filter(Boolean).join(' ')].map(x => (x || '').trim()).filter(Boolean).join(', ');
+    // Any other column with a heading is kept as an extra detail.
+    const info = col.header ? rows[0].map((h, i) => used.includes(i) || serial(h) ? null : [h, r[i]]).filter(Boolean) : [];
     return makeEntry(name, col.office >= 0 ? r[col.office] : '', col.tickets >= 0 ? r[col.tickets] : 1, info);
   }).filter(Boolean);
 }
@@ -13547,7 +13610,7 @@ const Confetti = {
 /* Organizer side of registration: custom fields, QR code, online sync and entry-pass scanning. */
 
 const Reg = {
-  timer: 0, syncing: false, fieldSig: '', stream: null, scanTimer: 0, lastScan: '', lastScanAt: 0,
+  timer: 0, syncing: null, polls: 0, fieldSig: '', stream: null, scanTimer: 0, lastScan: '', lastScanAt: 0,
 
   ensure() {
     const r = S.reg;
@@ -13644,14 +13707,16 @@ const Reg = {
     commit();
   },
 
-  /* Takes in the last registrations, then closes. */
+  /* Closes first, then takes in everyone accepted before the door shut. */
   async close() {
-    await this.sync();
     S.reg.open = false;
-    const ok = await this.push();
-    if (!ok) S.reg.open = true; else logEvent('QR registration closed.');
+    if (!(await this.push())) { S.reg.open = true; commit(); return false; }
+    logEvent('QR registration closed.');
+    S.reg.pending = true;
     commit();
-    return ok;
+    if (this.syncing) await this.syncing;
+    if (!(await this.sync(true))) toast('Closed. Tap Sync now to collect the last names.');
+    return true;
   },
 
   /* Adds one registration to the raffle. Returns 'added', 'seen' or 'duplicate'. */
@@ -13666,40 +13731,49 @@ const Reg = {
     if (!entry) return 'seen';
     entry.id = id;
     const same = e => nameKey(e.name) === nameKey(entry.name) && nameKey(e.office) === nameKey(entry.office);
-    if (S.entries.some(same)) return 'duplicate';
+    if (S.entries.some(same)) { S.reg.seen.push(id); return 'duplicate'; }
     S.reg.seen.push(id);
     S.entries.push(entry);
     return 'added';
   },
 
-  async sync() {
+  /* full re-reads the whole sheet, which also finds rows written after some were deleted there.
+     Resolves true when the list is up to date. */
+  sync(full) {
     // Never change the list under a spinning wheel or a locked list.
-    const busy = () => S.lock || Wheel.spinning || !$('reveal').hidden;
-    if (this.syncing || !this.online() || busy()) return;
-    this.syncing = true;
-    try {
-      const event = S.reg.eventId;
-      const r = await callScript(S.reg.url, { action: 'list', key: S.reg.key, event, since: S.reg.since });
-      if (!r.ok) throw new Error(r.error);
-      if (busy() || event !== S.reg.eventId) return;
-      let added = 0;
-      for (const row of r.rows) {
-        if (this.add(cleanText(row.id, 40).replace(/[^a-z0-9]/gi, ''), row.name, row.values) === 'added') added++;
+    const busy = () => stale || S.lock || Wheel.spinning || !$('reveal').hidden;
+    if (this.syncing) return this.syncing;
+    if (!this.online() || busy()) return Promise.resolve(false);
+    const run = async () => {
+      try {
+        const event = S.reg.eventId;
+        const since = full ? 1 : S.reg.since;
+        const r = await callScript(S.reg.url, { action: 'list', key: S.reg.key, event, since });
+        if (!r.ok) throw new Error(r.error);
+        if (busy() || event !== S.reg.eventId) return false;
+        let added = 0;
+        for (const row of r.rows) {
+          if (this.add(cleanText(row.id, 40).replace(/[^a-z0-9]/gi, ''), row.name, row.values) === 'added') added++;
+        }
+        const moved = r.last !== S.reg.since || S.reg.pending;
+        S.reg.since = r.last;
+        S.reg.pending = false;
+        if (added) commit(`${added} registered by QR`); else if (moved) saveState();
+        $('regNote').textContent = 'Last checked ' + new Date().toLocaleTimeString();
+        return true;
+      } catch (e) {
+        $('regNote').textContent = e.message === 'key' ? 'The script has a different key. Copy the script again and redeploy.' : 'No connection to the registration service.';
+        return false;
       }
-      const moved = r.last !== S.reg.since;
-      S.reg.since = r.last;
-      if (added) commit(`${added} registered by QR`); else if (moved) saveState();
-      $('regNote').textContent = 'Last checked ' + new Date().toLocaleTimeString();
-    } catch (e) {
-      $('regNote').textContent = e.message === 'key' ? 'The script has a different key. Copy the script again and redeploy.' : 'No connection to the registration service.';
-    } finally {
-      this.syncing = false;
-    }
+    };
+    this.syncing = run().finally(() => { this.syncing = null; });
+    return this.syncing;
   },
 
   schedule() {
     const wanted = S.reg.open && !S.lock && this.online();
-    if (wanted && !this.timer) this.timer = setInterval(() => { if (!document.hidden) this.sync(); }, 6000);
+    // Every tenth check reads the whole sheet.
+    if (wanted && !this.timer) this.timer = setInterval(() => { if (!document.hidden) this.sync(++this.polls % 10 === 0); }, 6000);
     else if (!wanted && this.timer) { clearInterval(this.timer); this.timer = 0; }
   },
 
@@ -13781,7 +13855,7 @@ const Reg = {
       else await this.open();
       $('regToggle').disabled = !!S.lock;
     });
-    $('regSync').addEventListener('click', () => this.sync());
+    $('regSync').addEventListener('click', () => this.sync(true));
     $('regBig').addEventListener('click', () => { $('qrTitle').textContent = S.settings.title; $('qrOverlay').hidden = false; });
     $('qrClose').addEventListener('click', () => { $('qrOverlay').hidden = true; });
     $('qrPrint').addEventListener('click', () => {
@@ -13804,7 +13878,7 @@ const Reg = {
       else if (k === 'options') field.options = e.target.value.split(',').map(o => cleanText(o, 60)).filter(Boolean).slice(0, 30);
       else if (k === 'label') field.label = cleanText(e.target.value, 40) || 'Detail';
       else field.type = e.target.value;
-      commit();
+      if (k === 'label' || k === 'options') commitSoon(); else commit();
     });
     $('fieldRows').addEventListener('click', e => {
       const b = e.target.closest('[data-remove]');
@@ -13822,7 +13896,7 @@ const Reg = {
     $('regUrl').addEventListener('change', e => {
       const url = e.target.value.trim();
       if (url && !isScriptUrl(url)) { toast('That is not a web app address ending in /exec'); return; }
-      S.reg.url = url; S.reg.since = 1; S.reg.open = false;
+      S.reg.url = url; S.reg.since = 1; S.reg.open = false; S.reg.pending = false;
       commit(url ? 'Saved. Now test the connection.' : 'Online registration removed');
     });
     $('regCode').addEventListener('change', async e => {
@@ -13841,7 +13915,7 @@ const Reg = {
     $('regNew').addEventListener('click', async () => {
       const ok = await ask({ title: 'Start a new registration event?', text: 'Old QR codes and passes stop working. Entries already in your list stay.', ok: 'New event' });
       if (!ok) return;
-      S.reg.eventId = randomToken(8); S.reg.since = 1; S.reg.seen = []; S.reg.open = false;
+      S.reg.eventId = randomToken(8); S.reg.since = 1; S.reg.seen = []; S.reg.open = false; S.reg.pending = false;
       commit('New registration event. Show the new QR.');
       this.push();
     });
@@ -13877,21 +13951,30 @@ let currentWinnerId = '';
 let toastTimer = 0;
 let wakeLock = null;
 
-function toast(msg) {
+/* action: {label, run} adds a button, such as Undo. */
+function toast(msg, action) {
   const t = $('toast');
   t.textContent = msg; t.classList.add('show');
+  t.classList.toggle('has-action', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.addEventListener('click', () => { t.classList.remove('show', 'has-action'); action.run(); });
+    t.appendChild(b);
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => t.classList.remove('show', 'has-action'), action ? 7000 : 2800);
 }
 function logEvent(text) { S.log.push({ at: Date.now(), text }); if (S.log.length > 200) S.log.shift(); }
 
 /* ---------- in-app dialog (native prompts are unreliable in installed phone apps) ---------- */
 let modalResolve = null;
-function ask({ title, text = '', fields = [], ok = 'OK', danger = false }) {
+let modalPreview = null;
+function ask({ title, text = '', fields = [], ok = 'OK', danger = false, preview = null }) {
   $('modalTitle').textContent = title;
   $('modalText').textContent = text;
   $('modalFields').innerHTML = fields.map(f => f.choices
-    ? `<label class="field">${esc(f.label)}<select name="${f.name}">${f.choices.map(c => `<option value="${c[0]}">${esc(c[1])}</option>`).join('')}</select></label>`
+    ? `<label class="field">${esc(f.label)}<select name="${f.name}">${f.choices.map(c => `<option value="${c[0]}" ${String(c[0]) === String(f.value) ? 'selected' : ''}>${esc(c[1])}</option>`).join('')}</select></label>`
     : `<label class="field">${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${esc(f.value == null ? '' : f.value)}" maxlength="${f.max || 160}"></label>`).join('');
   $('modalOk').textContent = ok;
   $('modalOk').className = 'btn ' + (danger ? 'danger' : 'primary');
@@ -13899,7 +13982,13 @@ function ask({ title, text = '', fields = [], ok = 'OK', danger = false }) {
   const first = $('modalFields').querySelector('input, select');
   (first || $('modalCancel')).focus();
   if (modalResolve) modalResolve(null);
+  modalPreview = preview;
+  updatePreview();
   return new Promise(res => { modalResolve = res; });
+}
+function updatePreview() {
+  $('modalPreview').textContent = modalPreview ? modalPreview(Object.fromEntries(new FormData($('modalForm')))) : '';
+  $('modalPreview').hidden = !modalPreview;
 }
 function closeModal(result) {
   $('modal').hidden = true;
@@ -14003,15 +14092,17 @@ function duplicateKeys() {
 function renderEntries() {
   const q = $('search').value.trim().toLocaleLowerCase();
   const dups = duplicateKeys();
-  const won = new Set(S.winners.filter(w => w.status !== 'restored').map(w => w.entryId));
+  const drawn = S.winners.filter(w => w.status === 'won' || w.status === 'absent');
+  const wonIds = new Set(drawn.map(w => w.entryId)), wonPeople = new Set(drawn.map(personKey));
+  const won = e => wonIds.has(e.id) || wonPeople.has(personKey(e));
   let list = S.entries;
   if ($('dupOnly').checked) list = list.filter(e => dups.has(nameKey(e.name)));
   if (q) list = list.filter(e => (e.name + ' ' + e.office + ' ' + infoText(e)).toLocaleLowerCase().includes(q));
   const locked = !!S.lock;
   $('entryList').innerHTML = list.slice(0, listLimit).map(e => `
-    <li class="${dups.has(nameKey(e.name)) ? 'dup' : ''} ${won.has(e.id) ? 'out' : ''}">
+    <li class="${dups.has(nameKey(e.name)) ? 'dup' : ''} ${won(e) ? 'out' : ''}">
       <div class="grow"><strong>${esc(e.name)}</strong>
-        <small>${esc([e.office, e.tickets > 1 ? e.tickets + ' tickets' : '', infoText(e), won.has(e.id) ? 'already drawn' : '', dups.has(nameKey(e.name)) ? 'possible duplicate' : ''].filter(Boolean).join(' · '))}</small></div>
+        <small>${esc([e.office, e.tickets > 1 ? e.tickets + ' tickets' : '', infoText(e), won(e) ? 'already drawn' : '', dups.has(nameKey(e.name)) ? 'possible duplicate' : ''].filter(Boolean).join(' · '))}</small></div>
       ${locked ? '' : `<button class="btn small" data-edit="${e.id}">Edit</button><button class="btn small danger" data-del="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button>`}
     </li>`).join('') || `<li class="empty">${S.entries.length ? 'No match.' : 'No entries yet.'}</li>`;
   $('moreBtn').hidden = list.length <= listLimit;
@@ -14062,7 +14153,7 @@ function renderPrizes() {
     const mine = prizesOf(g);
     return `<li class="group-head"><strong>${esc(g.name)}</strong></li>` + (mine.map((p, i) => `
     <li>
-      ${p.img ? `<img class="thumb" src="${p.img}" alt="">` : ''}
+      ${p.img ? `<img class="thumb" src="${esc(p.img)}" alt="">` : ''}
       <div class="grow"><strong>${i + 1}. ${esc(p.name)}</strong><small>${awarded(p.id)} of ${p.qty} awarded</small></div>
       <button class="btn small" data-up="${p.id}" ${i ? '' : 'disabled'} aria-label="Move up">▲</button>
       <button class="btn small" data-down="${p.id}" ${i < mine.length - 1 ? '' : 'disabled'} aria-label="Move down">▼</button>
@@ -14072,7 +14163,7 @@ function renderPrizes() {
   }).join('');
 }
 
-const statusLabel = w => ({ won: 'Won', absent: 'Absent', restored: 'Returned to draw' })[w.status];
+const statusLabel = w => ({ won: 'Won', absent: 'Absent', restored: 'Returned to draw', cancelled: 'Cancelled' })[w.status];
 const statusText = w => statusLabel(w) + (w.status === 'absent' && w.reason ? ': ' + esc(w.reason) : '');
 function filteredWinners() {
   const f = $('winnerGroup').value;
@@ -14084,11 +14175,14 @@ function renderWinners() {
   $('winnerGroup').value = S.groups.some(g => g.id === chosen) ? chosen : '';
   $('winnersHeading').textContent = S.settings.title + ' · Winners' + ($('winnerGroup').value ? ' · ' + groupById($('winnerGroup').value).name : '');
   $('winnerRows').innerHTML = filteredWinners().map((w, i) => `
-    <tr class="${w.status === 'absent' ? 'absent' : ''}">
+    <tr class="${w.status === 'absent' || w.status === 'cancelled' ? 'absent' : ''}">
       <td>${i + 1}</td><td><strong>${esc(w.name)}</strong>${w.info && w.info.length ? `<br><small class="muted">${esc(infoText(w))}</small>` : ''}</td><td>${esc(w.office)}</td><td>${esc(w.prize || 'Open draw')}<br><small class="muted">${esc(w.group || groupById(w.groupId).name)}</small></td>
       <td>${fmtTime(w.at)}</td><td>${statusText(w)}${w.status !== 'absent' && w.reason ? `<br><small class="muted">${esc(w.reason)}</small>` : ''}</td>
-      <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button>` : w.status === 'absent' ? `<button class="btn small gold" data-present="${w.id}">Declare present</button>` : ''}</td>
+      <td class="noprint">${w.status === 'won' ? `<button class="btn small" data-absent="${w.id}">Mark absent</button> <button class="btn small" data-cancel="${w.id}">Cancel draw</button>` : w.status === 'absent' ? `<button class="btn small gold" data-present="${w.id}">Declare present</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="7" class="muted">No winners yet.</td></tr>';
+  const unsaved = S.winners.filter(w => w.at > S.backupAt).length;
+  $('backupNote').hidden = !unsaved;
+  $('backupNoteText').textContent = `${num(unsaved)} ${unsaved === 1 ? 'draw' : 'draws'} since the last backup.`;
   const prints = [...new Set(S.winners.map(w => w.fingerprint).filter(Boolean))];
   $('auditBox').innerHTML =
     (prints.length ? `<p>Entry list fingerprint at draw time: ${prints.map(esc).join(', ')}</p>` : '') +
@@ -14116,7 +14210,18 @@ function publicText(w) {
 const infoLabels = list => [...new Set(list.flatMap(x => (x.info || []).map(p => p[0])))];
 const infoValue = (x, label) => ((x.info || []).find(p => p[0] === label) || [])[1] || '';
 
-function commit(msg) { renderAll(); saveState(); if (msg) toast(msg); }
+function commit(msg) { clearTimeout(soonTimer); soonTimer = 0; renderAll(); saveState(); if (msg) toast(msg); }
+/* For typing and sliders: redraw once the person pauses. */
+let soonTimer = 0;
+function commitSoon() { clearTimeout(soonTimer); soonTimer = setTimeout(commit, 350); }
+
+/* Shown when another window has changed the raffle. */
+function onStale() {
+  Reg.stopCamera();
+  clearInterval(Reg.timer); Reg.timer = 0;
+  $('staleOverlay').hidden = false;
+  $('staleReload').focus();
+}
 
 /* ---------- spinning ---------- */
 function setBusy(busy) {
@@ -14127,8 +14232,9 @@ function setBusy(busy) {
   $('soundBtn').disabled = busy;
 }
 
-function spin() {
-  if (Wheel.spinning || !$('reveal').hidden || !$('modal').hidden || $('spinBtn').disabled) return;
+let starting = false;
+async function spin() {
+  if (starting || stale || Wheel.spinning || !$('reveal').hidden || !$('modal').hidden || $('spinBtn').disabled) return;
   const prize = currentPrize();
   const group = currentGroup();
   const pool = eligibleEntries(group);
@@ -14143,10 +14249,13 @@ function spin() {
     groupId: group.id, group: group.name, prizeId: prize ? prize.id : '', prize: prize ? prize.name : '', at: Date.now(), status: 'won', reason: '',
     pool: pool.length, fingerprint: S.lock ? S.lock.fingerprint : listFingerprint(S.entries)
   };
+  if (S.settings.sound) Sound.unlock(); // must happen during the tap itself
   S.winners.push(record);
-  saveState();
-  if (S.settings.sound) Sound.unlock();
+  starting = true;
   setBusy(true);
+  const saved = await saveState();
+  starting = false;
+  if (!saved) { S.winners.pop(); setBusy(false); return; }
   const pointer = $('pointer');
   Wheel.spinTo(index, S.settings.duration, (i, moving) => {
     if (i < 0) return;
@@ -14161,6 +14270,7 @@ function spin() {
   });
 }
 
+let revealedAt = 0;
 function reveal(record, prize) {
   currentWinnerId = record.id;
   $('revealLabel').textContent = S.groups.length > 1 ? record.group + ' · Winner' : 'Winner';
@@ -14170,6 +14280,7 @@ function reveal(record, prize) {
   $('revealPhoto').hidden = !(prize && prize.img);
   if (prize && prize.img) $('revealPhoto').src = prize.img;
   $('reveal').hidden = false;
+  revealedAt = Date.now();
   $('revealOk').focus();
   Confetti.start($('confetti'));
   if (S.settings.sound) Sound.fanfare();
@@ -14183,14 +14294,14 @@ function closeReveal() {
   renderAll();
 }
 
-async function markAbsent(id) {
+async function markAbsent(id, redraw) {
   const w = S.winners.find(x => x.id === id);
   if (!w) return false;
   const res = await ask({
     title: 'Mark as absent?',
     text: `${w.name} stays in the record as absent and will not be drawn again in this draw. ${w.prize ? 'The prize goes back to be drawn.' : ''}`,
     fields: [{ name: 'reason', label: 'Reason', value: 'Not present when called' }],
-    ok: 'Mark absent', danger: true
+    ok: redraw ? 'Mark absent and redraw' : 'Mark absent', danger: true
   });
   if (!res) return false;
   w.status = 'absent';
@@ -14199,6 +14310,26 @@ async function markAbsent(id) {
   if (w.prizeId) S.prizeId = w.prizeId;
   logEvent(`${w.name} marked absent (${w.reason || 'no reason'}).`);
   commit('Marked absent');
+  return true;
+}
+
+/* For a practice or accidental draw: nobody is marked, and the prize goes back. */
+async function cancelDraw(id) {
+  const w = S.winners.find(x => x.id === id);
+  if (!w || w.status !== 'won') return false;
+  const res = await ask({
+    title: 'Cancel this draw?',
+    text: `${w.name} goes back into the draw` + (w.prize ? ` and ${w.prize} is drawn again.` : '.') + ' The record shows the draw as cancelled.',
+    fields: [{ name: 'reason', label: 'Reason', value: 'Practice or accidental draw' }],
+    ok: 'Cancel draw', danger: true
+  });
+  if (!res) return false;
+  w.status = 'cancelled';
+  w.reason = cleanText(res.reason, 160);
+  S.groupId = groupById(w.groupId).id;
+  if (w.prizeId) S.prizeId = w.prizeId;
+  logEvent(`Draw of ${w.name} cancelled (${w.reason || 'no reason'}).`);
+  commit('Draw cancelled');
   return true;
 }
 
@@ -14219,7 +14350,7 @@ async function markPresent(id) {
   });
   if (!res || w.status !== 'absent') return;
   // If the name was removed from the list in the meantime, put it back.
-  if (!S.entries.some(e => e.id === w.entryId)) {
+  if (!S.entries.some(e => e.id === w.entryId || personKey(e) === personKey(w))) {
     S.entries.push({ id: w.entryId, name: w.name, office: w.office, tickets: w.tickets, info: w.info || [] });
   }
   const winner = res.action === 'keep';
@@ -14235,8 +14366,8 @@ async function saveFile(name, content, type) {
   // Phones: the share sheet saves to Files or Drive; plain downloads are unreliable in installed apps.
   const touch = window.matchMedia('(pointer: coarse)').matches;
   if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: name }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type }));
@@ -14244,6 +14375,11 @@ async function saveFile(name, content, type) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast('Saved ' + name);
+  return true;
+}
+async function saveBackup() {
+  const at = Date.now();
+  if (await saveFile(`raffle-backup_${stamp()}.json`, JSON.stringify(S), 'application/json')) { S.backupAt = at; renderWinners(); saveState(); }
 }
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
 
@@ -14287,6 +14423,41 @@ function addEntries(list) {
   commit(`Added ${num(Math.min(list.length, room))} entries` + (extra ? `. ${extra} possible duplicates` : ''));
 }
 
+/* Shows what was understood before anything is added. */
+async function importRows(rows) {
+  if (S.lock) return false;
+  if (!rows.length) { toast('No names found'); return false; }
+  const guess = detectColumns(rows);
+  const width = Math.min(40, rows.reduce((n, r) => Math.max(n, r.length), 0));
+  const columns = first => [[-1, 'None']].concat(Array.from({ length: width }, (_, i) =>
+    [i, 'Column ' + (i + 1) + (String(first[i] || '').trim() ? ': ' + cleanText(first[i], 30) : '')]));
+  const split = guess.name < 0; // built from last and first name columns
+  const chosen = v => {
+    const col = Object.assign({}, guess, { header: v.header === 'yes', office: Number(v.office), tickets: Number(v.tickets) });
+    if (v.name !== 'split') Object.assign(col, { name: Number(v.name), last: -1, first: -1, middle: -1 });
+    return col;
+  };
+  const res = await ask({
+    title: 'Check before adding', ok: 'Add entries',
+    fields: [
+      { name: 'header', label: 'First row is', value: guess.header ? 'yes' : 'no', choices: [['yes', 'Column headings'], ['no', 'A person']] },
+      { name: 'name', label: 'Name', value: split ? 'split' : guess.name, choices: (split ? [['split', 'Last name, First name']] : []).concat(columns(rows[0])) },
+      { name: 'office', label: 'Office', value: guess.office < width ? guess.office : -1, choices: columns(rows[0]) },
+      { name: 'tickets', label: 'Tickets', value: guess.tickets < width ? guess.tickets : -1, choices: columns(rows[0]) }
+    ],
+    preview: v => {
+      const list = rowsToEntries(rows, chosen(v));
+      if (!list.length) return 'No names found with these choices.';
+      return num(list.length) + (list.length === 1 ? ' entry' : ' entries') + ':\n' + list.slice(0, 5).map(e =>
+        [e.name, e.office, e.tickets > 1 ? e.tickets + ' tickets' : ''].filter(Boolean).join(' · ')).join('\n') + (list.length > 5 ? '\n…' : '');
+    }
+  });
+  if (!res) return false;
+  const list = rowsToEntries(rows, chosen(res));
+  addEntries(list);
+  return list.length > 0;
+}
+
 /* ---------- presentation ---------- */
 async function setPresent(on) {
   if (on) showView('draw');
@@ -14318,7 +14489,6 @@ function resetPrizeForm() {
 function bind() {
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   $('spinBtn').addEventListener('click', spin);
-  $('wheel').addEventListener('click', spin);
   $('prizeSelect').addEventListener('change', e => { S.prizeId = e.target.value; commit(); });
   $('groupSelect').addEventListener('change', e => { S.groupId = e.target.value; S.prizeId = ''; commit(); });
   $('winnerGroup').addEventListener('change', renderWinners);
@@ -14346,6 +14516,7 @@ function bind() {
     if (k === 'name') {
       g.name = cleanText(e.target.value, 40) || 'Draw';
       document.querySelectorAll(`[data-name="${g.id}"]`).forEach(n => { n.textContent = g.name; });
+      return commitSoon();
     } else {
       if (from) g.from = e.target.checked ? [...new Set([...g.from, from])] : g.from.filter(x => x !== from);
       else if (k === 'rule') g.rule = e.target.value;
@@ -14388,6 +14559,14 @@ function bind() {
       else if (document.body.classList.contains('present')) setPresent(false);
       return;
     }
+    if (!$('reveal').hidden && $('modal').hidden && ['Space', 'PageDown', 'Enter', 'NumpadEnter'].includes(e.code || e.key)) {
+      const button = e.target.closest && e.target.closest('button');
+      if (button && button.id !== 'revealOk') return;
+      e.preventDefault();
+      // A short pause, so the click that started the spin cannot also dismiss the winner.
+      if (!e.repeat && Date.now() - revealedAt > 1500) closeReveal();
+      return;
+    }
     if ((e.code === 'Space' || e.key === 'PageDown') && !e.repeat) {
       if (e.target.closest && e.target.closest('input, textarea, select, button')) return;
       if ($('view-draw').classList.contains('active') && $('reveal').hidden) { e.preventDefault(); spin(); }
@@ -14396,8 +14575,13 @@ function bind() {
 
   $('revealOk').addEventListener('click', closeReveal);
   $('revealAbsent').addEventListener('click', async () => {
-    if (await markAbsent(currentWinnerId)) closeReveal();
+    if (await markAbsent(currentWinnerId, true)) { closeReveal(); showView('draw'); spin(); }
   });
+  $('revealCancel').addEventListener('click', async () => {
+    if (await cancelDraw(currentWinnerId)) closeReveal();
+  });
+  $('modalForm').addEventListener('change', updatePreview);
+  $('staleReload').addEventListener('click', () => location.reload());
 
   $('modalForm').addEventListener('submit', e => { e.preventDefault(); closeModal(Object.fromEntries(new FormData(e.target))); });
   $('modalCancel').addEventListener('click', () => closeModal(null));
@@ -14410,17 +14594,15 @@ function bind() {
     addEntries([entry]);
     $('addName').value = ''; $('addTickets').value = 1; $('addName').focus();
   });
-  $('pasteBtn').addEventListener('click', () => {
-    const list = parsePasted($('pasteBox').value);
-    addEntries(list);
-    if (list.length) $('pasteBox').value = '';
+  $('pasteBtn').addEventListener('click', async () => {
+    if (await importRows(pastedRows($('pasteBox').value))) $('pasteBox').value = '';
   });
   $('csvInput').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
     const text = await readText(f);
     if (text.startsWith('PK')) { toast('That is an Excel file. Save it as CSV, or copy and paste the cells.'); return; }
-    addEntries(rowsToEntries(parseDelimited(text)));
+    await importRows(parseDelimited(text));
   });
   let searchTimer = 0;
   $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { listLimit = 200; renderEntries(); }, 150); });
@@ -14432,8 +14614,14 @@ function bind() {
     const entry = S.entries.find(x => x.id === (btn.dataset.del || btn.dataset.edit));
     if (!entry) return;
     if (btn.dataset.del) {
-      S.entries = S.entries.filter(x => x !== entry);
-      commit('Removed ' + entry.name);
+      const at = S.entries.indexOf(entry);
+      S.entries.splice(at, 1);
+      commit();
+      toast('Removed ' + entry.name, { label: 'Undo', run: () => {
+        if (S.lock) return toast('The list is locked');
+        S.entries.splice(Math.min(at, S.entries.length), 0, entry);
+        commit('Restored ' + entry.name);
+      } });
       return;
     }
     const res = await ask({ title: 'Edit entry', ok: 'Save', fields: [
@@ -14453,8 +14641,10 @@ function bind() {
       S.lock = null; logEvent('Entry list unlocked.');
       commit('Unlocked');
     } else {
-      if (S.reg.open && !(await Reg.close())) {
-        const go = await ask({ title: 'Lock without closing registration?', text: 'The registration service could not be reached, so phones may still show it as open. Late registrations will not be added while the list is locked.', ok: 'Lock anyway' });
+      if (S.reg.open) await Reg.close();
+      else if (S.reg.pending) await Reg.sync(true);
+      if (Reg.online() && (S.reg.open || S.reg.pending)) {
+        const go = await ask({ title: 'Lock without the last registrations?', text: 'The registration service could not be reached. Some people who registered may be missing, and none will be added while the list is locked.', ok: 'Lock anyway' });
         if (!go) return;
         S.reg.open = false;
       }
@@ -14542,6 +14732,8 @@ function bind() {
   $('winnerRows').addEventListener('click', ev => {
     const b = ev.target.closest('[data-absent]');
     if (b) markAbsent(b.dataset.absent);
+    const x = ev.target.closest('[data-cancel]');
+    if (x) cancelDraw(x.dataset.cancel);
     const p = ev.target.closest('[data-present]');
     if (p) markPresent(p.dataset.present);
   });
@@ -14556,12 +14748,12 @@ function bind() {
       fields: [{ name: 'word', label: 'Type NEW', max: 3 }], ok: 'Start new', danger: true });
     if (!res) return;
     if (res.word.trim().toUpperCase() !== 'NEW') return toast('Nothing changed');
-    S.winners = []; S.log = []; S.lock = null; S.prizeId = '';
+    S.winners = []; S.log = []; S.lock = null; S.prizeId = ''; S.backupAt = 0;
     commit('New raffle started');
   });
 
   /* settings */
-  $('setTitle').addEventListener('input', e => { S.settings.title = cleanText(e.target.value, 60) || 'Raffle'; commit(); });
+  $('setTitle').addEventListener('input', e => { S.settings.title = cleanText(e.target.value, 60) || 'Raffle'; $('brandTitle').textContent = S.settings.title; commitSoon(); });
   $('logoInput').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -14575,8 +14767,9 @@ function bind() {
   });
   $('setSound').addEventListener('change', e => { S.settings.sound = e.target.checked; commit(); });
   $('setVibrate').addEventListener('change', e => { S.settings.vibrate = e.target.checked; commit(); });
-  $('setDuration').addEventListener('input', e => { S.settings.duration = clampInt(e.target.value, 3, 20, 8); commit(); });
-  $('backupBtn').addEventListener('click', () => saveFile(`raffle-backup_${stamp()}.json`, JSON.stringify(S), 'application/json'));
+  $('setDuration').addEventListener('input', e => { S.settings.duration = clampInt(e.target.value, 3, 20, 8); $('durOut').textContent = S.settings.duration + ' seconds'; commitSoon(); });
+  $('backupBtn').addEventListener('click', saveBackup);
+  $('backupNoteBtn').addEventListener('click', saveBackup);
   $('restoreInput').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -14591,7 +14784,9 @@ function bind() {
 
   if (window.ResizeObserver) new ResizeObserver(() => sizeWheel()).observe($('wheelBox'));
   window.addEventListener('resize', sizeWheel);
+  window.addEventListener('pagehide', () => { if (soonTimer) commit(); });
   document.addEventListener('visibilitychange', async () => {
+    if (document.hidden && soonTimer) commit();
     if (!document.hidden && document.body.classList.contains('present') && navigator.wakeLock) {
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ }
     }
@@ -14603,7 +14798,12 @@ function setupOffline() {
   const served = location.protocol === 'https:' || location.hostname === 'localhost';
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (served && 'serviceWorker' in navigator && document.querySelector('link[rel="manifest"]')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    let controlled = !!navigator.serviceWorker.controller; // false on the very first install
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (controlled) $('updateBar').hidden = false; controlled = true; });
+    $('updateBtn').addEventListener('click', () => { if (!Wheel.spinning) location.reload(); });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
     if (!standalone) $('installNote').textContent = 'To install: on iPhone or iPad tap Share, then Add to Home Screen. On Android open the browser menu, then Install app or Add to Home screen. It then works without internet.';
   }
   // Ask the browser not to evict saved data when space runs low.
